@@ -16,7 +16,11 @@ import { Icon } from '../../shared/icon';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import type { Animal, Lista } from './animal';
+import { formatarDia, formatarInstante, hoje } from '../../shared/medidas';
+import { Lactacoes } from '../producao/lactacoes';
+import { Medicoes } from '../producao/medicoes';
+import { Ocorrencias } from '../sanidade/ocorrencias';
+import { rotulo, type Animal, type Lista } from './animal';
 import { Filiacao } from './filiacao';
 type Modo = 'ficha' | 'criar' | 'editar' | 'arquivar' | 'reativar';
 interface Evento {
@@ -50,7 +54,10 @@ const titulos: Record<Modo, string> = {
   arquivar: 'Arquivar ficha',
   reativar: 'Reativar ficha',
 };
-@Component({ imports: [ReactiveFormsModule, Icon, DatePipe, Filiacao], templateUrl: './rebanho.html' })
+@Component({
+  imports: [ReactiveFormsModule, Icon, DatePipe, Filiacao, Lactacoes, Medicoes, Ocorrencias],
+  templateUrl: './rebanho.html',
+})
 export class Rebanho {
   readonly sessao = inject(Sessao);
   readonly perfisNomes = perfisNomes;
@@ -60,12 +67,26 @@ export class Rebanho {
   readonly busca = signal('');
   readonly situacao = signal('ativos');
   readonly sexo = signal('');
+  readonly lactacao = signal('');
+  readonly abas = [
+    { id: 'ficha', titulo: 'Ficha' },
+    { id: 'producao', titulo: 'Produção' },
+    { id: 'saude', titulo: 'Saúde' },
+  ] as const;
+  readonly aba = signal<'ficha' | 'producao' | 'saude'>('ficha');
+  readonly resumoLactacao = resource({
+    loader: () =>
+      firstValueFrom(
+        this.http.get<{ documentadas: number; pendentes: number }>(api + '/lactacoes/resumo'),
+      ),
+  });
   readonly lista = resource({
     params: () => ({
       pagina: this.pagina(),
       busca: this.busca(),
       situacao: this.situacao(),
       ...(this.sexo() ? { sexo: this.sexo() } : {}),
+      ...(this.lactacao() ? { lactacao: this.lactacao() } : {}),
     }),
     loader: ({ params }) => firstValueFrom(this.http.get<Lista<Animal>>(api + '/animais', { params })),
   });
@@ -103,20 +124,9 @@ export class Rebanho {
     nascimento: [''],
     motivo: ['', Validators.maxLength(300)],
   });
-  private readonly formato = new Intl.DateTimeFormat('pt-BR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'America/Sao_Paulo',
-  });
-  private readonly civil = new Intl.DateTimeFormat('en-CA', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    timeZone: 'America/Sao_Paulo',
-  });
-  hoje() {
-    return this.civil.format(new Date());
-  }
+  readonly hoje = hoje;
+  readonly instante = formatarInstante;
+  readonly rotulo = rotulo;
   nomeSexo(sexo: string | null | undefined) {
     return sexo === 'F' ? 'Fêmea' : sexo === 'M' ? 'Macho' : 'Não informado';
   }
@@ -129,7 +139,7 @@ export class Rebanho {
       a.nome || 'Nome não informado',
       a.sexo ? this.nomeSexo(a.sexo) : 'Sexo não informado',
       a.raca ? this.nomeRaca(a.raca) : 'Raça não informada',
-      a.nascimento ? a.nascimento.split('-').reverse().join('/') : 'Nascimento não informado',
+      a.nascimento ? formatarDia(a.nascimento) : 'Nascimento não informado',
       a.arquivado ? 'Arquivado' : 'Ativo',
     ].join(' · ');
   }
@@ -143,21 +153,20 @@ export class Rebanho {
       }[acao] || 'Correção'
     );
   }
-  instante(s: string) {
-    return this.formato.format(new Date(s));
-  }
   procurar(texto: string) {
     this.pagina.set(1);
     this.busca.set(texto.trim());
   }
-  filtrar(situacao: string, sexo: string) {
+  filtrar(situacao: string, sexo: string, lactacao: string) {
     this.pagina.set(1);
     this.situacao.set(situacao);
     this.sexo.set(sexo);
+    this.lactacao.set(lactacao);
   }
   abrir(a: Animal | null) {
     this.resultado.set('');
     this.selecionado.set(a);
+    this.aba.set('ficha');
     this.paginaEventos.set(1);
     this.iniciar(a ? 'ficha' : 'criar');
     if (!this.modal().nativeElement.open) this.modal().nativeElement.showModal();
@@ -189,6 +198,9 @@ export class Rebanho {
     }
   }
   aoFechar() {
+    // Os lançamentos da ficha podem mudar a lista e as contagens.
+    this.resumoLactacao.reload();
+    if (this.lactacao()) this.lista.reload();
     this.selecionado.set(null);
     if (this.rota.snapshot.queryParamMap.has('ficha'))
       void this.router.navigate([], { queryParams: {}, replaceUrl: true });

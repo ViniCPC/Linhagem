@@ -1,6 +1,6 @@
 # Caderno Rural · Rebanho Holandês
 
-Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. O banco começa vazio.
+Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. O banco começa vazio.
 
 ## Executar a partir de uma cópia limpa
 
@@ -82,7 +82,7 @@ Exemplo de resposta a uma segunda criação com o mesmo brinco, HTTP 409.
 
 Entrada inválida retorna 400 com o campo recusado. Corpos JSON acima de 100 KB e arquivos CSV acima de 256 KB retornam 413.
 
-Listas retornam `itens`, `total`, `pagina` e `limite`, com 25 itens por padrão e máximo de 100. Usuários aceitam `ordenar=nome|email`. Animais aceitam `busca`, `situacao=ativos|arquivados|todos`, `sexo=F|M|DESCONHECIDO` e `ordenar=brinco|nome`. O desempate é por UUID. A lista traz somente animais do rebanho. Campos ausentes são nulos na API e aparecem como não informados na tela. A ficha conserva o UUID nas trocas de brinco.
+Listas retornam `itens`, `total`, `pagina` e `limite`, com 25 itens por padrão e máximo de 100. Usuários aceitam `ordenar=nome|email`. Animais aceitam `busca`, `situacao=ativos|arquivados|todos`, `sexo=F|M|DESCONHECIDO`, `lactacao=DOCUMENTADA|PENDENTE` e `ordenar=brinco|nome`. O desempate é por UUID. A lista traz somente animais do rebanho. Campos ausentes são nulos na API e aparecem como não informados na tela. A ficha conserva o UUID nas trocas de brinco.
 
 Uma versão antiga retorna 409 com o código `VERSAO_DESATUALIZADA`. A tela oferece recarregar a ficha, mantém os campos digitados e atualiza os demais. Nascimento futuro, na data de America/Sao_Paulo, retorna 400.
 
@@ -114,6 +114,34 @@ Exemplo de filiação com apenas a mãe conhecida.
 
 Um vínculo que forme ciclo retorna 409 com o código `CICLO_GENEALOGICO`. Sexo ou nascimento que contradiga a filiação retorna 409 com `FILIACAO_INCOERENTE`.
 
+## Lactação, leite e saúde
+
+| Método    | Rota                                     | Resultado                                                                                             |
+| --------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| GET, POST | /animais/:id/lactacoes                   | Lista ou abre um período com inicio e, se encerrado, fim                                              |
+| PATCH     | /lactacoes/:id                           | Envia versao, motivo e inicio ou fim. OPERADOR fecha um período aberto. ADMIN também corrige e reabre |
+| POST      | /animais/:id/lactacao-pendente           | Marca a ficha para revisão com data e fonte, sem início                                               |
+| POST      | /animais/:id/lactacao-pendente/descartar | ADMIN descarta a pendência com motivo                                                                 |
+| GET       | /lactacoes/resumo                        | Animais ativos com período documentado hoje e, à parte, pendentes                                     |
+| GET, POST | /animais/:id/producoes                   | Consulta com de e ate ou lança data, litros e origem                                                  |
+| PATCH     | /producoes/:id                           | ADMIN corrige litros ou data com versao e motivo                                                      |
+| GET, POST | /tanque                                  | Total coletivo por data, com o mesmo formato                                                          |
+| PATCH     | /tanque/:id                              | ADMIN corrige o total ou a data com versao e motivo                                                   |
+| GET, POST | /animais/:id/ocorrencias                 | Lista ou inclui data, tipo, descricao, categoria e responsavel                                        |
+| PATCH     | /ocorrencias/:id                         | ADMIN corrige os campos enviados com versao e motivo                                                  |
+
+ADMIN e OPERADOR incluem registros. Todos os perfis consultam.
+
+O campo `fim` é o primeiro dia fora do período. Assim, um período pode começar no dia em que o anterior termina. Sobreposição e segunda lactação aberta retornam 409 com `PERIODO_SOBREPOSTO`.
+
+Litros trafegam como texto decimal, com até duas casas.
+
+```json
+{ "data": "2026-01-10", "litros": "25.50", "origem": "Medidor da ordenha" }
+```
+
+As consultas aceitam até 366 dias e, sem parâmetros, trazem os últimos 30. A resposta traz `totalLitros`, `diasMedidos` e `mediaLitros`. Um dia sem lançamento não entra na média. Um zero informado entra. Um segundo total no mesmo dia retorna 409 com `DIA_JA_LANCADO`.
+
 ## Sessões e operação
 
 As senhas usam Argon2id. O servidor guarda o resumo do identificador aleatório da sessão. O prazo é de 30 minutos sem requisições autenticadas e de 8 horas desde a entrada. Alterações de perfil, bloqueio e logout invalidam a sessão no servidor. O limite de entrada usa janelas de 15 minutos, com 10 tentativas por conta e 40 por IP da conexão. Ajuste esses valores após observar o uso na fazenda. A aplicação grava autor, instante, entidade, ação e motivo. A tela lembra o e-mail somente quando solicitado.
@@ -133,6 +161,6 @@ npm run test:navegador
 
 Cada suíte cria e encerra sua própria base em um servidor de teste. Os testes HTTP verificam autenticação, autorização, cookies, origem e CSRF, limite de tentativas, expiração, concorrência, migração repetida e falha da sonda de saúde. O teste de navegador usa o build e captura entrada em computador e celular e uma ficha fictícia em `.local/evidencias`. Para usar o Chrome já instalado, defina `PLAYWRIGHT_CHANNEL=chrome`. O workflow em `.github/workflows/verificar.yml` repete as verificações e disponibiliza as capturas como artefato.
 
-A suíte do rebanho cobre zeros à esquerda, duplicação, edição simultânea, arquivamento e as cargas de 10 e 200 fichas. As suítes de importação e genealogia cobrem arquivos inválidos, confirmações simultâneas, prévia expirada e ciclos com três ou mais gerações.
+A suíte do rebanho cobre zeros à esquerda, duplicação, edição simultânea, arquivamento e as cargas de 10 e 200 fichas. As suítes de importação e genealogia cobrem arquivos inválidos, confirmações simultâneas, prévia expirada e ciclos com três ou mais gerações. As suítes de produção e sanidade cobrem intervalos, totais, lacunas, duplicidade por dia e correção simultânea.
 
-As próximas sprints do manual cobrem produção, ocorrências, estoque, reprodução, documentos, relatórios e recuperação de cópias. As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.
+As próximas sprints do manual cobrem estoque, reprodução, documentos, relatórios e recuperação de cópias. As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.

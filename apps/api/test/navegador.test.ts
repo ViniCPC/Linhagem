@@ -46,9 +46,12 @@ before(async () => {
   const pasta = resolve('dist/web/browser');
   app.useStaticAssets(pasta);
   const servidor: Express = app.getHttpAdapter().getInstance();
-  servidor.get(['/entrar', '/rebanho', '/usuarios', '/importacao', '/importacao/:id'], (_req, res) => {
-    res.sendFile(resolve(pasta, 'index.html'));
-  });
+  servidor.get(
+    ['/entrar', '/rebanho', '/usuarios', '/tanque', '/importacao', '/importacao/:id'],
+    (_req, res) => {
+      res.sendFile(resolve(pasta, 'index.html'));
+    },
+  );
   await app.listen(porta, '127.0.0.1');
   browser = await chromium.launch(
     process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {},
@@ -237,6 +240,103 @@ test('importação | conflito, correção, recibo repetido e filha só com a mã
     await page.getByRole('button', { name: 'Abrir ficha 0058' }).click();
     await mae.getByRole('link').first().waitFor();
     await page.screenshot({ path: resolve(evidencias, 'filiacao-celular.png') });
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+  }
+});
+test('produção e saúde | lacuna, correção, tanque separado e pendência', async () => {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'pt-BR',
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
+  const erros: string[] = [];
+  page.on('pageerror', (e) => erros.push(e.message));
+  try {
+    await base.banco.pool.query(
+      "insert into animais(brinco,nome,sexo) values('0101','Jabuticaba','F'),('0102','Serena','F')",
+    );
+    await page.goto(endereco);
+    await page.getByLabel('E-mail', { exact: true }).fill(email);
+    await page.getByLabel('Senha', { exact: true }).fill(senha);
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.getByRole('button', { name: 'Abrir ficha 0101' }).click();
+    await page.getByRole('button', { name: 'Produção', exact: true }).click();
+    await page.getByRole('button', { name: 'Informar período' }).click();
+    await page.getByLabel('Início', { exact: true }).fill('2026-01-05');
+    await page.getByRole('button', { name: 'Salvar período' }).click();
+    await page.getByText('Início 05/01/2026 · Em aberto').waitFor();
+    await page.getByLabel('Até', { exact: true }).fill('2026-01-12');
+    await page.getByLabel('Até', { exact: true }).blur();
+    await page.getByRole('alert').waitFor();
+    await page.getByLabel('De', { exact: true }).fill('2026-01-10');
+    await page.getByLabel('De', { exact: true }).blur();
+    await page.getByText('0,00 L').waitFor();
+    for (const [data, litros] of [
+      ['2026-01-10', '25,50'],
+      ['2026-01-12', '27'],
+    ]) {
+      await page.getByLabel('Data', { exact: true }).fill(data);
+      await page.getByLabel('Litros', { exact: true }).fill(litros);
+      await page.getByLabel('Origem da medição').fill('Medidor fictício');
+      await page.getByRole('button', { name: 'Conferir lançamento' }).click();
+      const conferencia = page.getByRole('group', { name: 'Conferência do lançamento' });
+      await conferencia.getByText('Brinco 0101 · Jabuticaba').waitFor();
+      await page.getByRole('button', { name: 'Confirmar lançamento' }).click();
+      await page.getByText('Lançamento gravado').waitFor();
+    }
+    await page.getByText('52,50 L registrados em 2 dias de 3.').waitFor();
+    await page.getByText('Média de 26,25 L por dia medido.').waitFor();
+    assert.equal(await page.getByText('Sem lançamento').count(), 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.getByText('52,50 L registrados').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: resolve(evidencias, 'producao-celular.png') });
+    // Correção com outra gravação no meio do caminho.
+    await page.getByRole('button', { name: 'Corrigir 12/01/2026' }).click();
+    await page.waitForFunction(() => document.activeElement?.getAttribute('inputmode') === 'decimal');
+    await base.banco.pool.query("update producoes set versao=2, litros=28 where data='2026-01-12'");
+    await page.getByLabel('Litros', { exact: true }).fill('27,30');
+    await page.getByLabel('Motivo da correção').fill('Leitura conferida');
+    await page.getByRole('button', { name: 'Salvar correção' }).click();
+    await page.getByRole('button', { name: 'Recarregar lançamento' }).click();
+    await page.getByText('Registro atual: 28,00 L').waitFor();
+    assert.equal(await page.getByLabel('Litros', { exact: true }).inputValue(), '27,30');
+    await page.getByRole('button', { name: 'Salvar correção' }).click();
+    await page.getByText('52,80 L registrados em 2 dias de 3.').waitFor();
+    await page.getByText('Antes: 28,00 L em 12/01/2026. Leitura conferida').waitFor();
+    await page.getByRole('button', { name: 'Saúde', exact: true }).click();
+    await page.getByRole('button', { name: 'Nova ocorrência' }).click();
+    await page.getByLabel('Descrição').fill('Mancando da pata esquerda');
+    await page.getByLabel('Quem observou').fill('Tratador fictício');
+    await page.getByRole('button', { name: 'Salvar ocorrência' }).click();
+    await page.getByText('Mancando da pata esquerda').waitFor();
+    await page.screenshot({ path: resolve(evidencias, 'saude-celular.png') });
+    await page.getByRole('button', { name: 'Fechar ficha' }).click();
+    // Só se sabe que está em lactação: contagem separada e filtro de revisão.
+    await page.getByRole('button', { name: 'Abrir ficha 0102' }).click();
+    await page.getByRole('button', { name: 'Produção', exact: true }).click();
+    await page.getByRole('button', { name: 'Início desconhecido' }).click();
+    await page.getByLabel('Fonte da informação').fill('Contagem do rebanho');
+    await page.getByRole('button', { name: 'Salvar período' }).click();
+    await page.getByText('A confirmar.', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Fechar ficha' }).click();
+    await page.getByText('Em lactação hoje: 1 com período documentado · 1 a confirmar').waitFor();
+    await page.getByLabel('Lactação dos animais').selectOption('PENDENTE');
+    await page.getByText('1 animal', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Abrir ficha 0102' }).waitFor();
+    await page.screenshot({ path: resolve(evidencias, 'pendentes-celular.png') });
+    await page.getByRole('link', { name: 'Tanque' }).click();
+    await page.getByLabel('Litros', { exact: true }).fill('4321,09');
+    await page.getByLabel('Origem da medição').fill('Régua fictícia');
+    await page.getByRole('button', { name: 'Conferir lançamento' }).click();
+    await page.getByText('Tanque coletivo').waitFor();
+    await page.getByRole('button', { name: 'Confirmar lançamento' }).click();
+    await page.getByText('4.321,09 L registrados em 1 dia de 30.').waitFor();
+    await page.screenshot({ path: resolve(evidencias, 'tanque-celular.png') });
     assert.deepEqual(erros, []);
   } finally {
     await ctx.close();

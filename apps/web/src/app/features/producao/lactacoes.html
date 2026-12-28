@@ -1,0 +1,73 @@
+<h3>Lactações</h3>
+@if(aviso()){
+<p class="aviso" role="status">{{aviso()}}</p>
+} @if(modo();as m){
+<form class="stack lancamento" [formGroup]="form" (ngSubmit)="salvar()">
+  <h3>{{titulos[m]}}</h3>
+  @if(m==='pendente'){
+  <p class="nota">
+    Use quando só se sabe que o animal está em lactação. O início continua desconhecido até a
+    conferência.
+  </p>
+  <label
+    >Fonte da informação<input
+      formControlName="fonte"
+      maxlength="200"
+      placeholder="Ex. Contagem do rebanho"
+  /></label>
+  } @if(m==='abrir'||m==='corrigir'){<label
+    >Início<input type="date" formControlName="inicio" [attr.max]="hoje()" /></label
+  >} @if(m==='abrir'||m==='corrigir'||m==='fechar'){<label
+    >Primeiro dia fora da lactação{{m==='fechar'?'':' (vazio se em aberto)'}}<input
+      type="date"
+      formControlName="fim"
+      [attr.max]="amanha()" /></label
+  >} @if(m!=='abrir'&&m!=='pendente'){<label
+    >Motivo<input formControlName="motivo" maxlength="300" /></label
+  >} @if(erro()){
+  <div class="alerta" role="alert">
+    {{erro()}} @if(conflito()){<button type="button" class="text-btn" (click)="recarregar()">
+      Recarregar período</button
+    >}
+  </div>
+  }
+  <div class="acoes">
+    <button class="primary" [disabled]="ocupado()">{{ocupado()?'Salvando…':'Salvar período'}}</button>
+    <button type="button" class="secondary" [disabled]="ocupado()" (click)="iniciar(null)">
+      Voltar
+    </button>
+  </div>
+</form>
+}@else if(consulta.error()){
+<p class="alerta" role="alert">
+  {{mensagem(consulta.error())}}
+  <button class="text-btn" (click)="consulta.reload()">Tentar novamente</button>
+</p>
+}@else if(consulta.hasValue()){ @let c=consulta.value(); @if(c.pendente;as p){
+<p class="pendente">
+  <strong>A confirmar.</strong> Em lactação segundo {{p.fonte}}, em {{dia(p.informadaEm)}}. Início
+  desconhecido. @if(podeCorrigir()){<button class="text-btn" (click)="iniciar('descartar')">
+    Descartar</button
+  >}
+</p>
+} @for(p of c.itens;track p.id){
+<article class="evento">
+  <strong>{{descrever(p)}}</strong>
+  @for(x of p.correcoes;track x.instante){<small
+    >Alterado em {{quando(x.instante)}} por {{x.autor}}. Antes: {{descrever(x.antes)}}.
+    {{x.motivo}}</small
+  >} @if(!p.fim&&podeLancar()){<button class="text-btn" (click)="iniciar('fechar',p)">Fechar</button>}
+  @if(podeCorrigir()){<button class="text-btn" (click)="iniciar('corrigir',p)">Corrigir</button>}
+</article>
+}@empty{
+<p class="ausente">Nenhum período documentado.</p>
+} @if(podeLancar()){
+<div class="acoes">
+  <button class="secondary" (click)="iniciar('abrir')">Informar período</button>
+  @if(!c.pendente&&!emAberto(c)){<button class="secondary" (click)="iniciar('pendente')">
+    Início desconhecido</button
+  >}
+</div>
+} }@else{
+<p role="status">Carregando lactações…</p>
+}

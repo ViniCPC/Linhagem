@@ -21,6 +21,11 @@ bootstrapApplication(App, {
         canActivate: [protegerAdmin],
         loadComponent: () => import('./app/features/usuarios/usuarios').then((m) => m.Usuarios),
       },
+      {
+        path: 'tanque',
+        canActivate: [proteger],
+        loadComponent: () => import('./app/features/producao/tanque').then((m) => m.Tanque),
+      },
       ...['importacao', 'importacao/:id'].map((path) => ({
         path,
         canActivate: [protegerAdmin],

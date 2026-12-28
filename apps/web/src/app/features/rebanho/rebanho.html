@@ -13,6 +13,11 @@
   </div>
   @if(erroFicha()){
   <p role="alert" class="alerta">{{erroFicha()}}</p>
+  } @if(resumoLactacao.hasValue()){ @let r=resumoLactacao.value();
+  <p class="resumo-lactacao">
+    Em lactação hoje: <strong>{{r.documentadas}}</strong> com período documentado ·
+    <strong>{{r.pendentes}}</strong> a confirmar
+  </p>
   }
   <div class="toolbar">
     <form class="search" (submit)="$event.preventDefault();procurar(termo.value)">
@@ -24,15 +29,32 @@
         (search)="procurar(termo.value)"
       /><button class="text-btn">Buscar</button>
     </form>
-    <select aria-label="Situação dos animais" #situ (change)="filtrar(situ.value,filtroSexo.value)">
+    <select
+      aria-label="Situação dos animais"
+      #situ
+      (change)="filtrar(situ.value,filtroSexo.value,filtroLactacao.value)"
+    >
       <option value="ativos">Ativos</option>
       <option value="arquivados">Arquivados</option>
     </select>
-    <select aria-label="Sexo dos animais" #filtroSexo (change)="filtrar(situ.value,filtroSexo.value)">
+    <select
+      aria-label="Sexo dos animais"
+      #filtroSexo
+      (change)="filtrar(situ.value,filtroSexo.value,filtroLactacao.value)"
+    >
       <option value="">Todos os sexos</option>
       <option value="F">Fêmeas</option>
       <option value="M">Machos</option>
       <option value="DESCONHECIDO">Não informado</option>
+    </select>
+    <select
+      aria-label="Lactação dos animais"
+      #filtroLactacao
+      (change)="filtrar(situ.value,filtroSexo.value,filtroLactacao.value)"
+    >
+      <option value="">Toda lactação</option>
+      <option value="DOCUMENTADA">Documentada</option>
+      <option value="PENDENTE">A confirmar</option>
     </select>
   </div>
   @if(lista.error()){
@@ -73,11 +95,12 @@
   <div class="vazio">
     <span class="mini-icon"><ui-icon name="book" /></span>
     <h2>
-      {{busca()||sexo()?'Nenhum animal encontrado':'Nenhum animal
+      {{busca()||sexo()||lactacao()?'Nenhum animal encontrado':'Nenhum animal
       '+(situacao()==='ativos'?'ativo':'arquivado')}}
     </h2>
     <p>
-      {{busca()||sexo()?'Confira a busca e os filtros.':'As fichas desta categoria aparecerão aqui.'}}
+      {{busca()||sexo()||lactacao()?'Confira a busca e os filtros.':'As fichas desta categoria aparecerão
+      aqui.'}}
     </p>
   </div>
   }
@@ -107,6 +130,29 @@
   </div>
   @if(modo()==='ficha' && selecionado();as a){
   <h2 id="titulo-ficha">Brinco {{a.brinco}}</h2>
+  <div class="abas" role="group" aria-label="Seções da ficha">
+    @for(b of abas;track b.id){<button [attr.aria-pressed]="aba()===b.id" (click)="aba.set(b.id)">
+      {{b.titulo}}</button
+    >}
+  </div>
+  @let admin=sessao.usuario()?.perfil==='ADMIN'; @let
+  lanca=!a.arquivado&&sessao.usuario()?.perfil!=='CONSULTA'; @if(a.arquivado&&aba()!=='ficha'){
+  <p class="nota">Ficha arquivada. Os registros podem ser consultados e corrigidos.</p>
+  } @if(aba()==='producao'){ @if(a.sexo==='M'){
+  <p class="ausente">Lactação e leite não se aplicam a machos.</p>
+  }@else{
+  <app-lactacoes [animalId]="a.id" [podeLancar]="lanca" [podeCorrigir]="admin" />
+  <h3>Leite individual</h3>
+  <app-medicoes
+    [rota]="'/animais/'+a.id+'/producoes'"
+    rotaCorrecao="/producoes"
+    [identificacao]="'Brinco '+rotulo(a)"
+    [podeLancar]="lanca"
+    [podeCorrigir]="admin"
+  />
+  } }@else if(aba()==='saude'){
+  <app-ocorrencias [animalId]="a.id" [podeLancar]="lanca" [podeCorrigir]="admin" />
+  }@else{
   <dl>
     <dt>Nome</dt>
     <dd>{{a.nome||'Não informado'}}</dd>
@@ -163,7 +209,7 @@
   </div>
   }} @else{
   <p role="status">Carregando histórico…</p>
-  } }@else{
+  } } }@else{
   <h2 id="titulo-ficha">{{titulos[modo()]}}</h2>
   @if(recarregada() && selecionado();as a){
   <p class="aviso" role="status">

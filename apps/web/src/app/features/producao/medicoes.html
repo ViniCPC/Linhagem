@@ -1,0 +1,102 @@
+@if(aviso()){
+<p class="aviso" role="status">{{aviso()}}</p>
+} @if(conferencia();as c){
+<div class="conferencia" role="group" aria-label="Conferência do lançamento">
+  <p>Confira antes de gravar</p>
+  <strong>{{identificacao()}}</strong>
+  <p>{{litros(c.litros)}} em {{dia(c.data)}}</p>
+  <div class="acoes">
+    <button class="primary" [disabled]="ocupado()" (click)="salvar(c)">
+      {{ocupado()?'Gravando…':'Confirmar lançamento'}}
+    </button>
+    <button class="secondary" [disabled]="ocupado()" (click)="conferencia.set(null)">Voltar</button>
+  </div>
+</div>
+}@else if(corrigindo()||podeLancar()){
+<form class="stack lancamento" [formGroup]="form" (ngSubmit)="conferir()">
+  <h3>{{corrigindo()?'Corrigir lançamento':'Lançar total do dia'}}</h3>
+  <div class="lado">
+    <label>Data<input type="date" formControlName="data" [attr.max]="hoje()" /></label>
+    <label
+      >Litros<input
+        #campoLitros
+        formControlName="litros"
+        inputmode="decimal"
+        autocomplete="off"
+        placeholder="25,50"
+    /></label>
+  </div>
+  @if(corrigindo()){<label>Motivo da correção<input formControlName="motivo" maxlength="300" /></label
+  >}@else{<label
+    >Origem da medição<input
+      formControlName="origem"
+      maxlength="120"
+      placeholder="Ex. Medidor da ordenha" /></label
+  >} @if(erro()){
+  <div class="alerta" role="alert">
+    {{erro()}} @if(conflito()){<button type="button" class="text-btn" (click)="recarregar()">
+      Recarregar lançamento</button
+    >}
+  </div>
+  }
+  <div class="acoes">
+    <button class="primary" [disabled]="ocupado()">
+      {{corrigindo()?'Salvar correção':'Conferir lançamento'}}
+    </button>
+    @if(corrigindo()){<button type="button" class="secondary" (click)="cancelar()">Voltar</button>}
+  </div>
+</form>
+}
+<div class="lado periodo">
+  <label
+    >De<input type="date" #de [value]="intervalo().de" (change)="filtrar(de.value,ate.value)"
+  /></label>
+  <label
+    >Até<input type="date" #ate [value]="intervalo().ate" (change)="filtrar(de.value,ate.value)"
+  /></label>
+</div>
+@if(consulta.error()){
+<p class="alerta" role="alert">
+  {{mensagem(consulta.error())}}
+  <button class="text-btn" (click)="consulta.reload()">Tentar novamente</button>
+</p>
+} @else if(consulta.hasValue()){ @let c=consulta.value();
+<p class="totais" role="status">
+  <strong>{{litros(c.totalLitros)}}</strong> registrados em {{c.diasMedidos}}
+  {{c.diasMedidos===1?'dia':'dias'}} de {{dias().length}}. @if(c.mediaLitros){Média de
+  {{litros(c.mediaLitros)}} por dia medido.}
+</p>
+<ul class="dias">
+  @for(d of dias();track d.data){
+  <li [class.lacuna]="!d.medicao">
+    <span>{{dia(d.data)}}</span>
+    @if(d.medicao;as m){
+    <div>
+      <strong>{{litros(m.litros)}}</strong>
+      <small>{{m.origem}} · {{m.autor}}</small>
+      @for(x of m.correcoes;track x.instante){<small
+        >Corrigido em {{quando(x.instante)}} por {{x.autor}}. Antes: {{litros(x.antes.litros)}} em
+        {{dia(x.antes.data)}}. {{x.motivo}}</small
+      >}
+    </div>
+    @if(podeCorrigir()){<button
+      class="text-btn"
+      [attr.aria-label]="'Corrigir '+dia(d.data)"
+      (click)="corrigir(m)"
+    >
+      Corrigir</button
+    >} }@else{
+    <div>Sem lançamento</div>
+    @if(podeLancar()){<button
+      class="text-btn"
+      [attr.aria-label]="'Lançar '+dia(d.data)"
+      (click)="preparar(d.data)"
+    >
+      Lançar</button
+    >} }
+  </li>
+  }
+</ul>
+} @else{
+<p role="status">Carregando lançamentos…</p>
+}

@@ -5,7 +5,8 @@
     >
     @if(sessao.usuario();as u){
     <nav aria-label="Navegação">
-      <a routerLink="/rebanho" routerLinkActive="selecionada">Rebanho</a>@if(u.perfil==='ADMIN'){<a
+      <a routerLink="/rebanho" routerLinkActive="selecionada">Rebanho</a
+      ><a routerLink="/tanque" routerLinkActive="selecionada">Tanque</a>@if(u.perfil==='ADMIN'){<a
         routerLink="/importacao"
         routerLinkActive="selecionada"
         >Importar</a

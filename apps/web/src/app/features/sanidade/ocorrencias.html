@@ -1,0 +1,70 @@
+<h3>Ocorrências sanitárias</h3>
+<p class="nota">O sistema guarda o que foi informado e não sugere diagnóstico ou tratamento.</p>
+@if(aviso()){
+<p class="aviso texto" role="status">{{aviso()}}</p>
+} @if(editando()){
+<form class="stack lancamento" [formGroup]="form" (ngSubmit)="salvar()">
+  <h3>{{alvo()?'Corrigir ocorrência':'Nova ocorrência'}}</h3>
+  <label>Data<input type="date" formControlName="data" [attr.max]="hoje()" /></label>
+  <label
+    >Tipo<select formControlName="tipo">
+      <option value="OBSERVACAO">{{tipos.OBSERVACAO}}</option>
+      <option value="DIAGNOSTICO">{{tipos.DIAGNOSTICO}}</option>
+    </select></label
+  >
+  <label>Descrição<textarea formControlName="descricao" rows="4" maxlength="2000"></textarea></label>
+  <label
+    >Categoria (opcional)<input formControlName="categoria" maxlength="60" placeholder="Ex. Casco"
+  /></label>
+  <label
+    >{{form.controls.tipo.value==='DIAGNOSTICO'?'Profissional responsável':'Quem observou'}}<input
+      formControlName="responsavel"
+      maxlength="120"
+  /></label>
+  @if(alvo()){<label>Motivo da correção<input formControlName="motivo" maxlength="300" /></label>}
+  @if(erro()){
+  <div class="alerta" role="alert">
+    {{erro()}} @if(conflito()){<button type="button" class="text-btn" (click)="recarregar()">
+      Recarregar ocorrência</button
+    >}
+  </div>
+  }
+  <div class="acoes">
+    <button class="primary" [disabled]="ocupado()">{{ocupado()?'Salvando…':'Salvar ocorrência'}}</button>
+    <button type="button" class="secondary" [disabled]="ocupado()" (click)="fechar()">Voltar</button>
+  </div>
+</form>
+}@else{ @if(podeLancar()){<button class="secondary" (click)="iniciar(null)">Nova ocorrência</button>}
+@if(consulta.error()){
+<p class="alerta" role="alert">
+  {{mensagem(consulta.error())}}
+  <button class="text-btn" (click)="consulta.reload()">Tentar novamente</button>
+</p>
+}@else if(consulta.hasValue()){ @let c=consulta.value();
+<div class="lista-eventos">
+  @for(o of c.itens;track o.id){
+  <article class="evento">
+    <strong>{{dia(o.data)}} · {{tipos[o.tipo]}}</strong>
+    <p class="texto">{{o.descricao}}</p>
+    <small
+      >{{o.categoria?o.categoria+' · ':''}}{{o.tipo==='DIAGNOSTICO'?'Profissional':'Observado por'}}:
+      {{o.responsavel}} · Lançado por {{o.autor}}</small
+    >
+    @for(x of o.correcoes;track x.instante){<small class="texto"
+      >Corrigido em {{quando(x.instante)}} por {{x.autor}}. {{x.motivo}}. Antes, em
+      {{dia(x.antes.data)}}, {{tipos[x.antes.tipo]}}: {{x.antes.descricao}}</small
+    >} @if(podeCorrigir()){<button class="text-btn" (click)="iniciar(o)">Corrigir</button>}
+  </article>
+  }@empty{
+  <p class="ausente">Nenhuma ocorrência registrada.</p>
+  }
+</div>
+@if(c.total>c.limite){
+<div class="paginas">
+  <button [disabled]="pagina()===1" (click)="pagina.set(pagina()-1)">Anterior</button
+  ><span>{{pagina()}}</span
+  ><button [disabled]="pagina()*c.limite>=c.total" (click)="pagina.set(pagina()+1)">Próxima</button>
+</div>
+} }@else{
+<p role="status">Carregando ocorrências…</p>
+} }
