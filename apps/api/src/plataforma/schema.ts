@@ -14,6 +14,7 @@ import {
   date,
   jsonb,
   check,
+  numeric,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
@@ -124,4 +125,100 @@ export const importacoes = pgTable(
     confirmadaEm: instante('confirmada_em'),
   },
   (t) => [index('importacoes_expiracao_idx').on(t.expiraEm)],
+);
+/** Intervalo [inicio, fim). O fim é o primeiro dia fora do período. */
+export const lactacoes = pgTable(
+  'lactacoes',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    animalId: uuid('animal_id')
+      .notNull()
+      .references(() => animais.id),
+    inicio: date().notNull(),
+    fim: date(),
+    versao: integer().notNull().default(1),
+  },
+  (t) => [
+    index('lactacoes_animal_idx').on(t.animalId, t.inicio),
+    check('lactacoes_intervalo', sql`${t.fim} > ${t.inicio}`),
+    // A migração acrescenta lactacoes_sem_sobreposicao, que o Drizzle não descreve.
+  ],
+);
+/** Notícia de lactação atual sem início conhecido, à espera de conferência. */
+export const lactacoesPendentes = pgTable(
+  'lactacoes_pendentes',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    animalId: uuid('animal_id')
+      .notNull()
+      .references(() => animais.id),
+    informadaEm: date('informada_em').notNull(),
+    fonte: varchar({ length: 200 }).notNull(),
+    resolvidaEm: instante('resolvida_em'),
+  },
+  (t) => [
+    uniqueIndex('lactacoes_pendentes_animal_idx')
+      .on(t.animalId)
+      .where(sql`${t.resolvidaEm} is null`),
+  ],
+);
+export const producoes = pgTable(
+  'producoes',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    animalId: uuid('animal_id')
+      .notNull()
+      .references(() => animais.id),
+    data: date().notNull(),
+    litros: numeric({ precision: 5, scale: 2 }).notNull(),
+    origem: varchar({ length: 120 }).notNull(),
+    autorId: uuid('autor_id')
+      .notNull()
+      .references(() => usuarios.id),
+    versao: integer().notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex('producoes_animal_dia_idx').on(t.animalId, t.data),
+    check('producoes_litros', sql`${t.litros} >= 0`),
+  ],
+);
+/** Total coletivo do dia. Não se relaciona com animais. */
+export const coletasTanque = pgTable(
+  'coletas_tanque',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    data: date().notNull(),
+    litros: numeric({ precision: 8, scale: 2 }).notNull(),
+    origem: varchar({ length: 120 }).notNull(),
+    autorId: uuid('autor_id')
+      .notNull()
+      .references(() => usuarios.id),
+    versao: integer().notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex('coletas_tanque_dia_idx').on(t.data),
+    check('coletas_tanque_litros', sql`${t.litros} >= 0`),
+  ],
+);
+export const tiposOcorrencia = ['OBSERVACAO', 'DIAGNOSTICO'] as const;
+export type TipoOcorrencia = (typeof tiposOcorrencia)[number];
+export const tipoOcorrencia = pgEnum('tipo_ocorrencia', tiposOcorrencia);
+export const ocorrencias = pgTable(
+  'ocorrencias',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    animalId: uuid('animal_id')
+      .notNull()
+      .references(() => animais.id),
+    data: date().notNull(),
+    tipo: tipoOcorrencia().notNull(),
+    descricao: varchar({ length: 2000 }).notNull(),
+    categoria: varchar({ length: 60 }),
+    responsavel: varchar({ length: 120 }).notNull(),
+    autorId: uuid('autor_id')
+      .notNull()
+      .references(() => usuarios.id),
+    versao: integer().notNull().default(1),
+  },
+  (t) => [index('ocorrencias_animal_idx').on(t.animalId, t.data)],
 );

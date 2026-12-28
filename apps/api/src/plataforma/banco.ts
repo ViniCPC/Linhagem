@@ -24,3 +24,6 @@ export type Transacao = Parameters<Parameters<Banco['db']['transaction']>[0]>[0]
 @Global()
 @Module({ providers: [Banco], exports: [Banco] })
 export class BancoModule {}
+/** Indica se o erro do PostgreSQL veio de uma restrição conhecida. */
+export const violou = (erro: unknown, restricao: string) =>
+  erro instanceof Error && (erro.cause as { constraint?: string })?.constraint === restricao;

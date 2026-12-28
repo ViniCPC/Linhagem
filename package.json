@@ -22,7 +22,7 @@
     "db:migrate": "npm run build:api && node dist/api/src/cli/migrar.js",
     "admin:criar": "npm run build:api && node dist/api/src/cli/admin.js",
     "carga:ficticia": "npm run build:api && node dist/api/src/cli/carga.js",
-    "test": "npm run build:api && node --test dist/api/test/acesso.test.js dist/api/test/rebanho.test.js dist/api/test/importacao.test.js dist/api/test/genealogia.test.js",
+    "test": "npm run build:api && node --test dist/api/test/acesso.test.js dist/api/test/rebanho.test.js dist/api/test/importacao.test.js dist/api/test/genealogia.test.js dist/api/test/producao.test.js dist/api/test/sanidade.test.js",
     "test:navegador": "npm run build:api && node --test dist/api/test/navegador.test.js"
   },
   "dependencies": {

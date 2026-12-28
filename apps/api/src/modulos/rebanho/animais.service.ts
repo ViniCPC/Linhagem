@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { and, asc, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { Banco, type Transacao } from '../../plataforma/banco';
+import { Banco, violou, type Transacao } from '../../plataforma/banco';
 import { falha, type Pedido } from '../../plataforma/http';
 import { dataNaFazenda } from '../../plataforma/tempo';
 import { animais, auditoria, usuarios } from '../../plataforma/schema';
@@ -8,6 +8,7 @@ import { auditar } from '../auditoria/auditoria';
 import { confirmarEscrita } from '../identidade/usuarios.service';
 import { Pagina } from '../identidade/dto';
 import { AlterarAnimal, ArquivarAnimal, Busca, CriarAnimal, Filiacao, ReativarAnimal } from './dto';
+import { comPendencia, conferirLancamentos, emLactacao } from './lancamentos';
 import { conferirFamilia, conferirPais, travarGenealogia } from './genealogia';
 type Animal = typeof animais.$inferSelect;
 const ausente = () => falha(404, 'ANIMAL_AUSENTE', 'Animal não encontrado.');
@@ -23,8 +24,10 @@ const recusarFuturo = (nascimento?: string | null) => {
 export class AnimaisService {
   constructor(private readonly banco: Banco) {}
   listar(q: Busca) {
+    const lactacao = q.lactacao && (q.lactacao === 'PENDENTE' ? comPendencia : emLactacao());
     const filtro = and(
       eq(animais.origem, 'REBANHO'),
+      lactacao || undefined,
       q.situacao === 'todos' ? undefined : eq(animais.arquivado, q.situacao === 'arquivados'),
       q.busca
         ? sql`(strpos(${animais.brinco},${q.busca})>0 or strpos(upper(${animais.nome}),${q.busca})>0)`
@@ -122,6 +125,30 @@ export class AnimaisService {
       );
     return novos;
   }
+  /**
+   * Trava a ficha e confere se ela aceita um registro na data. A trava ordena os lançamentos
+   * do animal e as correções de sexo e nascimento.
+   */
+  async conferirRegistro(
+    tx: Transacao,
+    id: string,
+    data: string,
+    { leite = false, novo = true }: { leite?: boolean; novo?: boolean } = {},
+  ) {
+    const [animal] = await tx.select().from(animais).where(eq(animais.id, id)).for('no key update');
+    if (!animal) throw ausente();
+    if (animal.origem !== 'REBANHO')
+      throw falha(409, 'ANIMAL_EXTERNO', 'Somente animais do rebanho recebem registros.');
+    if (novo && animal.arquivado)
+      throw falha(409, 'FICHA_ARQUIVADA', 'Reative a ficha antes de incluir registros.');
+    if (leite && animal.sexo === 'M')
+      throw falha(409, 'ANIMAL_MACHO', 'A ficha registra um macho. Confira o animal.');
+    if (data > dataNaFazenda())
+      throw falha(400, 'DATA_FUTURA', 'A data não pode estar no futuro.', 'data');
+    if (animal.nascimento && data < animal.nascimento)
+      throw falha(400, 'DATA_ANTES_NASCIMENTO', 'A data é anterior ao nascimento do animal.', 'data');
+    return animal;
+  }
   filiar(id: string, dto: Filiacao, req: Pedido) {
     const { paiId, maeId, fonte } = dto;
     const conhecida = paiId !== null || maeId !== null;
@@ -201,11 +228,7 @@ export class AnimaisService {
       const familia = campos.sexo !== undefined || campos.nascimento !== undefined;
       return await this.gravar(id, versao, motivo, req, 'CORRECAO', () => campos, familia);
     } catch (erro) {
-      if (
-        erro instanceof Error &&
-        (erro.cause as { constraint?: string })?.constraint === 'animais_brinco_local_idx'
-      )
-        throw duplicado();
+      if (violou(erro, 'animais_brinco_local_idx')) throw duplicado();
       throw erro;
     }
   }
@@ -250,6 +273,7 @@ export class AnimaisService {
         .where(and(eq(animais.id, id), eq(animais.versao, versao)))
         .returning();
       const pais = familia ? await conferirFamilia(tx, novo) : undefined;
+      if (familia) await conferirLancamentos(tx, novo);
       await auditar(tx, req.ator.id, 'animais', id, acao, motivo, {
         antes: anterior,
         depois: novo,

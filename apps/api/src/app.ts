@@ -8,6 +8,8 @@ import { Acesso } from './modulos/identidade/acesso.guard';
 import { IdentidadeModule } from './modulos/identidade/identidade.module';
 import { limiteBytes } from './modulos/importacao/csv';
 import { ImportacaoModule } from './modulos/importacao/importacao.module';
+import { ProducaoModule } from './modulos/producao/producao.module';
+import { SanidadeModule } from './modulos/sanidade/sanidade.module';
 import { RebanhoModule } from './modulos/rebanho/rebanho.module';
 @Controller('saude')
 class SaudeController {
@@ -22,7 +24,14 @@ class SaudeController {
   }
 }
 @Module({
-  imports: [BancoModule, IdentidadeModule, RebanhoModule, ImportacaoModule],
+  imports: [
+    BancoModule,
+    IdentidadeModule,
+    RebanhoModule,
+    ImportacaoModule,
+    ProducaoModule,
+    SanidadeModule,
+  ],
   controllers: [SaudeController],
 })
 class AppModule {}
