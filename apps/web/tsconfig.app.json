@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "outDir": "../../dist/web-ts",
+    "lib": ["ES2022", "DOM"],
+    "experimentalDecorators": true,
+    "types": []
+  },
+  "angularCompilerOptions": { "strictInjectionParameters": true, "strictTemplates": true },
+  "files": ["src/main.ts"],
+  "include": ["src/**/*.d.ts"]
+}

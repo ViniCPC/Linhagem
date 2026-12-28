@@ -1,0 +1,7 @@
+node_modules
+dist
+.angular
+.local
+.env
+apps/api/drizzle
+package-lock.json

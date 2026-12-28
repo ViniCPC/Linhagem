@@ -1,0 +1,103 @@
+<h3>Filiação</h3>
+<ng-template #elo let-a let-genero="genero">
+  @if(a){<a routerLink="/rebanho" [queryParams]="{ficha:a.id}">{{rotulo(a)}}</a>@if(a.arquivado){
+  <small>Arquivado</small>} }@else{<span class="ausente"
+    >{{genero==='F'?'Desconhecida':'Desconhecido'}}</span
+  >}
+</ng-template>
+@if(editando()){
+<form class="stack" (submit)="$event.preventDefault();salvar()">
+  @if(aviso()){
+  <p class="aviso" role="status">{{aviso()}}</p>
+  } @for(p of papeis;track p.papel){ @let atual=escolha()[p.papel];
+  <fieldset>
+    <legend>{{p.titulo}}</legend>
+    @if(atual){
+    <p>
+      <strong>{{rotulo(atual)}}</strong>
+      <button
+        type="button"
+        class="text-btn"
+        [attr.aria-label]="'Remover '+p.titulo.toLowerCase()"
+        (click)="definir(p.papel,null)"
+      >
+        Remover
+      </button>
+    </p>
+    }@else{
+    <div class="search">
+      <input
+        #texto
+        type="search"
+        [attr.aria-label]="'Brinco ou nome: '+p.titulo.toLowerCase()"
+        placeholder="Brinco ou nome"
+        (keydown.enter)="$event.preventDefault();procurar(p.papel,texto.value)"
+      /><button
+        type="button"
+        class="text-btn"
+        [attr.aria-label]="'Buscar '+p.titulo.toLowerCase()"
+        (click)="procurar(p.papel,texto.value)"
+      >
+        Buscar
+      </button>
+    </div>
+    @if(resultados();as r){ @if(r.papel===p.papel){
+    <div class="opcoes" role="status">
+      @for(a of r.itens;track a.id){<button type="button" class="text-btn" (click)="definir(p.papel,a)">
+        {{rotulo(a)}}{{a.arquivado?' (arquivado)':''}}</button
+      >}@empty{<small>Nenhum animal compatível encontrado.</small>}
+    </div>
+    } } }
+  </fieldset>
+  }
+  <label
+    >{{escolha().pai||escolha().mae?'Fonte da informação':'Fonte ou motivo da remoção'}}<input
+      #origem
+      maxlength="200"
+      placeholder="Ex. Caderno de partos"
+      [value]="fonte()"
+      (input)="fonte.set(origem.value)"
+  /></label>
+  @if(erro()){
+  <div class="alerta" role="alert">
+    {{erro()}} @if(conflito()){<button type="button" class="text-btn" (click)="recarregar()">
+      Recarregar ficha</button
+    >}
+  </div>
+  }
+  <div class="acoes">
+    <button class="primary" [disabled]="ocupado()">{{ocupado()?'Salvando…':'Salvar filiação'}}</button>
+    <button type="button" class="secondary" [disabled]="ocupado()" (click)="editando.set(false)">
+      Voltar
+    </button>
+  </div>
+</form>
+} @else if(arvore.error()){
+<p role="alert">
+  {{mensagem(arvore.error())}}
+  <button class="text-btn" (click)="arvore.reload()">Tentar novamente</button>
+</p>
+} @else if(arvore.hasValue()){ @let t=arvore.value();
+<div class="arvore">
+  @for(p of papeis;track p.papel){ @let a=t[p.papel];
+  <section [attr.aria-label]="p.titulo">
+    <small>{{p.titulo}}</small>
+    <ng-container *ngTemplateOutlet="elo;context:{$implicit:a,genero:p.papel==='mae'?'F':'M'}" />
+    @if(a){
+    <dl>
+      <dt>{{p.avo}}</dt>
+      <dd><ng-container *ngTemplateOutlet="elo;context:{$implicit:a.mae,genero:'F'}" /></dd>
+      <dt>{{p.avoM}}</dt>
+      <dd><ng-container *ngTemplateOutlet="elo;context:{$implicit:a.pai,genero:'M'}" /></dd>
+    </dl>
+    }
+  </section>
+  }
+</div>
+@if(t.fonte){
+<p class="nota">Fonte: {{t.fonte}} · {{t.registradaEm|date:'dd/MM/yyyy':'-0300'}}</p>
+} @if(podeEditar()){<button class="secondary" (click)="editar(t)">
+  {{t.pai||t.mae?'Alterar filiação':'Informar filiação'}}</button
+>} } @else{
+<p role="status">Carregando filiação…</p>
+}

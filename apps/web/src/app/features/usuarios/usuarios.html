@@ -1,0 +1,97 @@
+<main class="workspace">
+  <div class="page-head">
+    <div>
+      <p class="kicker">Administração</p>
+      <h1>Usuários</h1>
+    </div>
+    <button class="primary" (click)="abrir(null)"><ui-icon name="plus" /> Criar acesso</button>
+  </div>
+  @if(aviso()){
+  <p class="aviso" role="status">{{aviso()}}</p>
+  } @if(lista.error()){
+  <p class="alerta" role="alert">
+    {{mensagem(lista.error())}}
+    <button class="text-btn" (click)="lista.reload()">Tentar novamente</button>
+  </p>
+  } @else if(lista.hasValue()){@let d=lista.value();
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Usuário</th>
+          <th>Perfil</th>
+          <th>Situação</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for(c of d.itens;track c.id){
+        <tr>
+          <td><strong>{{c.nome}}</strong><small>{{c.email}}</small></td>
+          <td>{{perfisNomes[c.perfil]}}</td>
+          <td>{{c.ativo?'Ativo':'Bloqueado'}}</td>
+          <td><button class="text-btn" (click)="abrir(c)">Alterar</button></td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="paginas">
+    <span>{{d.total}} conta(s)</span
+    ><button [disabled]="pagina()===1" (click)="pagina.set(pagina()-1)">Anterior</button
+    ><span>{{pagina()}}</span
+    ><button [disabled]="pagina()*d.limite>=d.total" (click)="pagina.set(pagina()+1)">Próxima</button>
+  </div>
+  } @else{
+  <p class="aviso" role="status">Carregando usuários…</p>
+  }
+</main>
+<dialog
+  #modal
+  aria-labelledby="titulo-conta"
+  (close)="form.controls.senha.reset()"
+  (cancel)="salvando() && $event.preventDefault()"
+>
+  <div class="dialog-top">
+    <span class="kicker">Usuários</span
+    ><button class="icon-btn" aria-label="Fechar" [disabled]="salvando()" (click)="modal.close()">
+      <ui-icon name="close" />
+    </button>
+  </div>
+  <h2 id="titulo-conta">{{conta()?'Alterar acesso':'Criar acesso'}}</h2>
+  <form class="stack" [formGroup]="form" (ngSubmit)="salvar()" ngNativeValidate>
+    @if(conta();as c){
+    <p>{{c.nome}} · {{c.email}}</p>
+    }@else{<label>Nome<input formControlName="nome" maxlength="120" required /></label
+    ><label
+      >E-mail<input
+        type="email"
+        formControlName="email"
+        maxlength="254"
+        autocomplete="off"
+        required /></label
+    ><label
+      >Senha inicial<input
+        type="password"
+        formControlName="senha"
+        autocomplete="new-password"
+        minlength="12"
+        maxlength="256"
+        placeholder="Pelo menos 12 caracteres"
+        required /></label
+    >}
+    <label
+      >Perfil<select formControlName="perfil">
+        <option value="CONSULTA">Consulta</option>
+        <option value="OPERADOR">Operador</option>
+        <option value="ADMIN">Administrador</option>
+      </select></label
+    >
+    @if(conta()){<label class="check"><input type="checkbox" formControlName="ativo" />Conta ativa</label
+    ><label>Motivo da alteração<input formControlName="motivo" maxlength="300" required /></label>
+    <p class="nota">Ao salvar, as sessões desta conta serão encerradas.</p>
+    } @if(erro()){
+    <p role="alert" class="alerta">{{erro()}}</p>
+    }<button class="primary" [disabled]="salvando()">{{salvando()?'Salvando…':'Salvar acesso'}}</button>
+  </form>
+</dialog>

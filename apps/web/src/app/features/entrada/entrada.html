@@ -1,0 +1,79 @@
+<main class="entrada">
+  <figure class="pastagem">
+    <img src="/pastagem.jpg" alt="Vacas holandesas no pasto ao amanhecer" fetchpriority="high" />
+    <figcaption>
+      <span class="legenda"><i></i>Caderno de campo</span>
+      <h1>Rebanho<br /><em>Holandês</em></h1>
+    </figcaption>
+  </figure>
+  <section class="acesso" aria-labelledby="titulo-entrada">
+    <div class="form-wrap">
+      <div class="mini-icon"><ui-icon name="lock" /></div>
+      <h2 id="titulo-entrada">Acesse sua conta</h2>
+      <p class="intro">Entre com suas credenciais da fazenda.</p>
+      @if(sessao.aviso()){
+      <p role="status" class="aviso">{{sessao.aviso()}}</p>
+      }
+      <form [formGroup]="form" (ngSubmit)="entrar()" novalidate>
+        <label for="email">E-mail</label>
+        <div class="campo" [class.invalido]="form.controls.email.touched && form.controls.email.invalid">
+          <ui-icon name="mail" /><input
+            id="email"
+            formControlName="email"
+            type="email"
+            placeholder="seu@email.com"
+            autocomplete="username"
+            [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+            aria-describedby="erro-email"
+          />
+        </div>
+        <div id="erro-email">
+          @if(form.controls.email.touched && form.controls.email.invalid){
+          <p class="erro-campo">Informe um e-mail válido.</p>
+          }
+        </div>
+        <label for="senha">Senha</label>
+        <div class="campo" [class.invalido]="form.controls.senha.touched && form.controls.senha.invalid">
+          <ui-icon name="lock" /><input
+            id="senha"
+            formControlName="senha"
+            [type]="visivel()?'text':'password'"
+            placeholder="Digite sua senha"
+            autocomplete="current-password"
+            [attr.aria-invalid]="form.controls.senha.touched && form.controls.senha.invalid"
+            aria-describedby="erro-senha"
+          /><button
+            type="button"
+            class="icon-btn"
+            [attr.aria-label]="visivel()?'Ocultar senha':'Mostrar senha'"
+            [attr.aria-pressed]="visivel()"
+            (click)="visivel.set(!visivel())"
+          >
+            <ui-icon [name]="visivel()?'hidden':'eye'" />
+          </button>
+        </div>
+        <div id="erro-senha">
+          @if(form.controls.senha.touched && form.controls.senha.invalid){
+          <p class="erro-campo">Informe sua senha.</p>
+          }
+        </div>
+        <label class="check"
+          ><input type="checkbox" formControlName="lembrar" />Lembrar meu e-mail</label
+        >
+        @if(erro()){
+        <p role="alert" class="alerta">{{erro()}}</p>
+        }
+        <button class="primary login-btn" [disabled]="enviando()">
+          <span>{{enviando()?'Entrando…':'Entrar'}}</span><ui-icon name="arrow" />
+        </button>
+      </form>
+      <div class="rodape-form">
+        <ui-icon name="shield" />
+        <div>
+          <strong>Acesso individual</strong>
+          <p>Os registros ficam vinculados ao seu usuário.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>

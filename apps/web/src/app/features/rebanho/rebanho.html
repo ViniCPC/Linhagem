@@ -1,0 +1,232 @@
+<main class="workspace">
+  @if(sessao.usuario();as u){
+  <div class="identity"><ui-icon name="user" /> {{u.nome}} <span>·</span> {{perfisNomes[u.perfil]}}</div>
+  }
+  <div class="page-head">
+    <div>
+      <p class="kicker">Caderno de campo</p>
+      <h1>Rebanho Holandês</h1>
+    </div>
+    @if(sessao.usuario()?.perfil!=='CONSULTA'){<button class="primary" (click)="abrir(null)">
+      <ui-icon name="plus" /> Cadastrar animal</button
+    >}
+  </div>
+  @if(erroFicha()){
+  <p role="alert" class="alerta">{{erroFicha()}}</p>
+  }
+  <div class="toolbar">
+    <form class="search" (submit)="$event.preventDefault();procurar(termo.value)">
+      <ui-icon name="search" /><input
+        #termo
+        aria-label="Brinco ou nome do animal"
+        placeholder="Buscar por brinco ou nome"
+        type="search"
+        (search)="procurar(termo.value)"
+      /><button class="text-btn">Buscar</button>
+    </form>
+    <select aria-label="Situação dos animais" #situ (change)="filtrar(situ.value,filtroSexo.value)">
+      <option value="ativos">Ativos</option>
+      <option value="arquivados">Arquivados</option>
+    </select>
+    <select aria-label="Sexo dos animais" #filtroSexo (change)="filtrar(situ.value,filtroSexo.value)">
+      <option value="">Todos os sexos</option>
+      <option value="F">Fêmeas</option>
+      <option value="M">Machos</option>
+      <option value="DESCONHECIDO">Não informado</option>
+    </select>
+  </div>
+  @if(lista.error()){
+  <div role="alert" class="aviso">
+    {{mensagem(lista.error())}}
+    <button class="text-btn" (click)="lista.reload()">Tentar novamente</button>
+  </div>
+  } @else if(lista.hasValue()){ @let dados=lista.value(); @if(dados.itens.length){
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Brinco</th>
+          <th>Nome</th>
+          <th>Sexo</th>
+          <th class="so-largo">Nascimento</th>
+          <th><span class="sr">Ficha</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for(a of dados.itens;track a.id){
+        <tr>
+          <td><button class="text-btn brinco" (click)="abrir(a)">{{a.brinco}}</button></td>
+          <td>{{a.nome||'Não informado'}}</td>
+          <td>{{nomeSexo(a.sexo)}}</td>
+          <td class="so-largo">{{(a.nascimento|date:'dd/MM/yyyy':'UTC')||'Não informado'}}</td>
+          <td>
+            <button class="icon-btn" [attr.aria-label]="'Abrir ficha '+a.brinco" (click)="abrir(a)">
+              <ui-icon name="arrow" />
+            </button>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  } @else{
+  <div class="vazio">
+    <span class="mini-icon"><ui-icon name="book" /></span>
+    <h2>
+      {{busca()||sexo()?'Nenhum animal encontrado':'Nenhum animal
+      '+(situacao()==='ativos'?'ativo':'arquivado')}}
+    </h2>
+    <p>
+      {{busca()||sexo()?'Confira a busca e os filtros.':'As fichas desta categoria aparecerão aqui.'}}
+    </p>
+  </div>
+  }
+  <div class="paginas">
+    <span>{{dados.total}} {{dados.total===1?'animal':'animais'}}</span
+    ><button [disabled]="pagina()===1" (click)="pagina.set(pagina()-1)">Anterior</button
+    ><span>{{pagina()}}</span
+    ><button [disabled]="pagina()*dados.limite>=dados.total" (click)="pagina.set(pagina()+1)">
+      Próxima
+    </button>
+  </div>
+  }@else{
+  <p role="status" class="aviso">Consultando rebanho…</p>
+  }
+</main>
+<dialog
+  #modal
+  aria-labelledby="titulo-ficha"
+  (close)="aoFechar()"
+  (cancel)="salvando() && $event.preventDefault()"
+>
+  <div class="dialog-top">
+    <span class="kicker">Ficha do animal</span
+    ><button class="icon-btn" aria-label="Fechar ficha" [disabled]="salvando()" (click)="fechar()">
+      <ui-icon name="close" />
+    </button>
+  </div>
+  @if(modo()==='ficha' && selecionado();as a){
+  <h2 id="titulo-ficha">Brinco {{a.brinco}}</h2>
+  <dl>
+    <dt>Nome</dt>
+    <dd>{{a.nome||'Não informado'}}</dd>
+    <dt>Sexo</dt>
+    <dd>{{nomeSexo(a.sexo)}}</dd>
+    <dt>Raça</dt>
+    <dd>{{nomeRaca(a.raca)}}</dd>
+    <dt>Nascimento</dt>
+    <dd>{{(a.nascimento|date:'dd/MM/yyyy':'UTC')||'Não informado'}}</dd>
+    <dt>Situação</dt>
+    <dd>{{a.arquivado?'Arquivado':'Ativo'}}</dd>
+  </dl>
+  @if(resultado()){
+  <p class="aviso" role="status">{{resultado()}}</p>
+  } @if(sessao.usuario()?.perfil==='ADMIN'){
+  <div class="acoes">
+    <button class="secondary" (click)="iniciar('editar')">Corrigir ficha</button>
+    @if(a.arquivado){<button class="secondary" (click)="iniciar('reativar')">Reativar</button
+    >}@else{<button class="secondary" (click)="iniciar('arquivar')">Arquivar</button>}
+  </div>
+  }
+  <app-filiacao
+    [animal]="a"
+    [podeEditar]="sessao.usuario()?.perfil==='ADMIN'"
+    (atualizada)="receberFiliacao($event)"
+  />
+  <h3>Histórico</h3>
+  @if(eventos.error()){
+  <p role="alert">
+    {{mensagem(eventos.error())}}
+    <button class="text-btn" (click)="eventos.reload()">Tentar novamente</button>
+  </p>
+  } @else if(eventos.hasValue()){@for(ev of eventos.value().itens;track ev.id){
+  <article class="evento">
+    <strong>{{nomeAcao(ev.acao)}}</strong
+    ><small>{{instante(ev.instante)}} · {{ev.autor||'Sistema'}}</small>
+    <p>{{ev.motivo}}</p>
+    @if(ev.detalhes.pais;as p){<small
+      >Mãe {{p.mae||'desconhecida'}} · Pai {{p.pai||'desconhecido'}}</small
+    >}@else{ @if(ev.detalhes.antes;as antes){<small>Antes · {{descrever(antes)}}</small>}
+    @if(ev.detalhes.depois;as depois){<small>Registro · {{descrever(depois)}}</small>} }
+  </article>
+  } @if(eventos.value().total>10){
+  <div class="paginas">
+    <button [disabled]="paginaEventos()===1" (click)="paginaEventos.set(paginaEventos()-1)">
+      Anterior</button
+    ><span>{{paginaEventos()}}</span
+    ><button
+      [disabled]="paginaEventos()*10>=eventos.value().total"
+      (click)="paginaEventos.set(paginaEventos()+1)"
+    >
+      Próxima
+    </button>
+  </div>
+  }} @else{
+  <p role="status">Carregando histórico…</p>
+  } }@else{
+  <h2 id="titulo-ficha">{{titulos[modo()]}}</h2>
+  @if(recarregada() && selecionado();as a){
+  <p class="aviso" role="status">
+    Ficha recarregada. O que você digitou foi mantido. Registro atual: {{descrever(a)}}
+  </p>
+  }
+  <form class="stack" [formGroup]="form" (ngSubmit)="salvar()">
+    @if(modo()==='arquivar'){
+    <p>
+      O brinco {{selecionado()?.brinco}} sai da lista de ativos. O histórico permanece e o número
+      continua reservado.
+    </p>
+    }@else if(modo()==='reativar'){
+    <p>Confira o brinco no animal e digite o número lido.</p>
+    <label>Brinco conferido<input formControlName="brinco" maxlength="40" required /></label>
+    }@else{
+    <label>Brinco<input formControlName="brinco" maxlength="40" required placeholder="Ex. 0047" /></label
+    ><label>Nome (opcional)<input formControlName="nome" maxlength="120" /></label
+    ><label
+      >Sexo<select formControlName="sexo">
+        <option value="">Não informado</option>
+        <option value="F">Fêmea</option>
+        <option value="M">Macho</option>
+      </select></label
+    ><label
+      >Raça<select formControlName="raca">
+        <option value="">Não informada</option>
+        <option value="HOLANDESA">Holandesa</option>
+      </select></label
+    ><label
+      >Nascimento (opcional)<input type="date" formControlName="nascimento" [attr.max]="hoje()"
+    /></label>
+    } @if(modo()!=='criar'){<label
+      >{{modo()==='editar'?'Motivo da correção':'Motivo'}}<input
+        formControlName="motivo"
+        maxlength="300"
+        required /></label
+    >} @if(falha()){
+    <div role="alert" class="alerta">
+      {{falha()}} @if(conflito()){<button
+        type="button"
+        class="text-btn"
+        [disabled]="salvando()"
+        (click)="recarregar()"
+      >
+        Recarregar ficha</button
+      >}
+    </div>
+    }
+    <div class="acoes">
+      <button class="primary" [disabled]="salvando()">
+        {{salvando()?'Salvando…':modo()==='arquivar'?'Arquivar':modo()==='reativar'?'Reativar':'Salvar
+        ficha'}}
+      </button>
+      @if(selecionado()){<button
+        type="button"
+        class="secondary"
+        [disabled]="salvando()"
+        (click)="iniciar('ficha')"
+      >
+        Voltar</button
+      >}
+    </div>
+  </form>
+  }
+</dialog>

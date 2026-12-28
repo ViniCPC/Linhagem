@@ -1,0 +1,108 @@
+<main class="workspace">
+  <div class="page-head">
+    <div>
+      <p class="kicker">Rebanho</p>
+      <h1>Importar animais</h1>
+    </div>
+    @if(id){<a class="secondary" routerLink="/importacao">Enviar outro arquivo</a>}
+  </div>
+  @if(!id){
+  <section class="envio">
+    <p>
+      Envie um CSV em UTF-8 separado por ponto e vírgula, com até 1.000 animais. Você confere a prévia
+      antes de qualquer ficha ser criada.
+    </p>
+    <p class="nota">
+      Datas no formato AAAA-MM-DD. Deixe em branco o que for desconhecido. No Excel, formate a coluna do
+      brinco como texto para manter os zeros à esquerda.
+    </p>
+    <a class="text-btn" [href]="modelo" download>Baixar modelo</a>
+    <form class="stack" (submit)="$event.preventDefault();enviar(campo)">
+      <label
+        >Arquivo CSV<input #campo type="file" accept=".csv,text/csv" (change)="escolher(campo)"
+      /></label>
+      @if(erro()){
+      <p role="alert" class="alerta">{{erro()}}</p>
+      }
+      <button class="primary" [disabled]="ocupado()">{{ocupado()?'Conferindo…':'Ver prévia'}}</button>
+    </form>
+  </section>
+  } @else if(previa.error()){
+  <p role="alert" class="alerta">
+    {{mensagem(previa.error())}}
+    <button class="text-btn" (click)="previa.reload()">Tentar novamente</button>
+  </p>
+  } @else if(previa.hasValue()){ @let p=previa.value(); @if(p.situacao==='CONFIRMADA'){
+  <p class="aviso" role="status">
+    <strong>Recibo.</strong> {{p.total}} {{p.total===1?'ficha criada':'fichas criadas'}} a partir de
+    {{p.arquivo}} em {{p.confirmadaEm|date:'dd/MM/yyyy HH:mm':'-0300'}}.
+  </p>
+  }@else{
+  <p class="resumo">
+    <strong>{{p.arquivo}}</strong> · {{p.total}} {{p.total===1?'linha':'linhas'}} · {{p.validas}} sem
+    erro · {{p.comErro}} com erro
+  </p>
+  @if(p.situacao==='EXPIRADA'){
+  <p class="alerta" role="alert">Esta prévia expirou. Envie o arquivo novamente.</p>
+  }@else if(p.comErro){
+  <p class="alerta" role="alert">
+    Nenhuma ficha foi criada. Corrija as linhas destacadas no arquivo e envie outra vez.
+  </p>
+  }@else{
+  <p class="aviso">
+    Nenhuma ficha foi criada ainda. Confirme até {{p.expiraEm|date:'HH:mm':'-0300'}} para gravar todas.
+  </p>
+  } @if(erro()){
+  <p class="alerta" role="alert">{{erro()}}</p>
+  } @if(p.situacao==='PREVIA'&&!p.comErro){<button
+    class="primary"
+    [disabled]="ocupado()"
+    (click)="confirmar(p)"
+  >
+    {{ocupado()?'Gravando…':p.total===1?'Confirmar 1 ficha':'Confirmar '+p.total+' fichas'}}</button
+  >} @if(p.comErro){<label class="check"
+    ><input
+      type="checkbox"
+      #filtro
+      [checked]="somenteErros()"
+      (change)="somenteErros.set(filtro.checked)"
+    />Mostrar somente linhas com erro</label
+  >} }
+  <div class="table-scroll">
+    <table class="previa">
+      <thead>
+        <tr>
+          <th>Linha</th>
+          @for(c of colunas;track c.campo){
+          <th>{{c.titulo}}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for(l of linhas();track l.linha){
+        <tr [class.com-erro]="l.erros.length">
+          <td>
+            {{l.linha}} @for(e of erros(l,'linha');track $index){<small class="erro-campo"
+              >{{e.mensagem}}</small
+            >}
+          </td>
+          @for(c of colunas;track c.campo){ @let falhas=erros(l,c.campo);
+          <td [class.celula-erro]="falhas.length">
+            @if(c.campo==='brinco'&&l.animalId){<a
+              routerLink="/rebanho"
+              [queryParams]="{ficha:l.animalId}"
+              >{{l.valores.brinco}}</a
+            >}@else if(l.valores[c.campo]){{{l.valores[c.campo]}}}@else{<span class="ausente"
+              >{{falhas.length?'Vazio':c.campo==='raca'?'Não informada':'Não informado'}}</span
+            >} @for(e of falhas;track $index){<small class="erro-campo">{{e.mensagem}}</small>}
+          </td>
+          }
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  } @else{
+  <p class="aviso" role="status">Carregando prévia…</p>
+  }
+</main>

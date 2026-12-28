@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1798485842637,
+      "tag": "0000_lush_yellow_claw",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798492562224,
+      "tag": "0001_ficha_animal",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798495051383,
+      "tag": "0002_importacao_filiacao",
+      "breakpoints": true
+    }
+  ]
+}

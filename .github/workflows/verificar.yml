@@ -1,0 +1,37 @@
+name: Verificar projeto
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Preparar bancos isolados
+        run: |
+          umask 077
+          node -e "require('fs').writeFileSync('.env','POSTGRES_PASSWORD='+require('crypto').randomBytes(32).toString('hex')+'\n')"
+          npm run db:up
+      - run: npm run db:migrate
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:navegador
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: telas-com-dados-ficticios
+          path: .local/evidencias/*.png
+          include-hidden-files: true
+          if-no-files-found: ignore
+      - name: Encerrar bancos de CI
+        if: always() && hashFiles('.env') != ''
+        run: docker compose --env-file .env -f infra/compose.yaml down -v

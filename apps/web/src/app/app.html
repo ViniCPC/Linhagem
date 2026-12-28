@@ -1,0 +1,41 @@
+<header class="topbar">
+  <div class="topinner">
+    <a class="brand" routerLink="/" aria-label="Caderno Rural, início"
+      ><img src="marca.svg" alt="" width="38" height="38" /><span>Caderno Rural</span></a
+    >
+    @if(sessao.usuario();as u){
+    <nav aria-label="Navegação">
+      <a routerLink="/rebanho" routerLinkActive="selecionada">Rebanho</a>@if(u.perfil==='ADMIN'){<a
+        routerLink="/importacao"
+        routerLinkActive="selecionada"
+        >Importar</a
+      ><a routerLink="/usuarios" routerLinkActive="selecionada">Usuários</a>}
+    </nav>
+    <button class="header-action" [disabled]="saindo()" (click)="sair()">
+      <ui-icon name="exit" /> Sair
+    </button>
+    }@else{<button class="header-action" (click)="abrirAjuda()">
+      <ui-icon name="help" /> Ajuda de acesso</button
+    >}
+  </div>
+</header>
+@if(erro()){
+<p role="alert" class="alerta">{{erro()}}</p>
+}
+<router-outlet />
+<dialog #ajuda aria-labelledby="titulo-ajuda">
+  <div class="dialog-top">
+    <span class="mini-icon"><ui-icon name="help" /></span
+    ><button class="icon-btn" aria-label="Fechar ajuda" (click)="ajuda.close()">
+      <ui-icon name="close" />
+    </button>
+  </div>
+  <h2 id="titulo-ajuda">Ajuda de acesso</h2>
+  <p>
+    Use o e-mail que o administrador da fazenda cadastrou para você. Sua senha diferencia letras
+    maiúsculas e minúsculas.
+  </p>
+  <h3>Precisa de uma conta?</h3>
+  <p>Peça ao administrador da fazenda um acesso individual com o perfil adequado à sua função.</p>
+  <button class="primary" (click)="ajuda.close()">Entendi</button>
+</dialog>
