@@ -4,5 +4,6 @@
 !angular.json
 !tsconfig.json
 !apps
+!scripts/limpar.mjs
 apps/api/test
 **/.env*
