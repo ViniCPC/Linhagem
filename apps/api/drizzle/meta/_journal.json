@@ -50,6 +50,13 @@
       "when": 1798510122501,
       "tag": "0006_documentos",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798511397760,
+      "tag": "0007_auditoria_por_data",
+      "breakpoints": true
     }
   ]
 }

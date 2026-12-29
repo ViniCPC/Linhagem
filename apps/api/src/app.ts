@@ -3,7 +3,10 @@ import { Controller, Get, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Banco, BancoModule } from './plataforma/banco';
+import { producao, proxies } from './plataforma/config';
+import { publicarInterface } from './plataforma/interface';
 import { Erros, falha, identificar, SemNulos, validacao } from './plataforma/http';
+import { AuditoriaModule } from './modulos/auditoria/auditoria.module';
 import { Acesso } from './modulos/identidade/acesso.guard';
 import { IdentidadeModule } from './modulos/identidade/identidade.module';
 import { DocumentosModule } from './modulos/documentos/documentos.module';
@@ -39,6 +42,7 @@ class SaudeController {
     ReproducaoModule,
     DocumentosModule,
     RelatoriosModule,
+    AuditoriaModule,
   ],
   controllers: [SaudeController],
 })
@@ -46,10 +50,12 @@ class AppModule {}
 export async function criarApp() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false });
   app.set('x-powered-by', false);
+  app.set('trust proxy', proxies);
   app.setGlobalPrefix('api/v1');
   app.use(identificar);
   app.useBodyParser('raw', { type: 'text/csv', limit: limiteBytes });
   app.useGlobalPipes(new SemNulos(), validacao);
   app.useGlobalFilters(new Erros());
+  if (producao) publicarInterface(app);
   return app;
 }

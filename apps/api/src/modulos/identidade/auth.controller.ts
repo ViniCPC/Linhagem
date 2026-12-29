@@ -22,7 +22,7 @@ export class AuthController {
   async entrar(@Body() dto: LoginDto, @Req() req: Pedido, @Res({ passthrough: true }) res: Response) {
     const { conta, token, validade } = await this.sessoes.entrar(
       dto,
-      req.socket.remoteAddress || 'local',
+      req.ip || 'local',
       lerCookie(req, cookieSessao),
     );
     res.setHeader('X-Sessao-Expira', validade.toISOString());

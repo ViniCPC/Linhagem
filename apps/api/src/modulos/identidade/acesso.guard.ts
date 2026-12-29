@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { cookieEntrada, cookieSessao, origem } from '../../plataforma/config';
+import type { Response } from 'express';
+import { cookieEntrada, cookieSessao, origem, versao } from '../../plataforma/config';
 import { falha, type Pedido } from '../../plataforma/http';
 import type { Perfil } from '../../plataforma/schema';
 import { coincide, csrf, lerCookie, resumo } from './tokens';
@@ -27,7 +28,10 @@ export class AcessoGuard implements CanActivate {
       if (!token) throw semSessao();
       const { ator, validade } = await this.sessoes.consultar(token);
       req.ator = ator;
-      ctx.switchToHttp().getResponse().setHeader('X-Sessao-Expira', validade.toISOString());
+      ctx
+        .switchToHttp()
+        .getResponse<Response>()
+        .set({ 'X-Sessao-Expira': validade.toISOString(), 'X-Versao': versao });
       req.resumo = resumo(token);
       if (regra !== 'LOGADO' && !(Array.isArray(regra) && regra.includes(req.ator.perfil)))
         throw falha(403, 'SEM_PERMISSAO', 'Seu perfil não permite esta ação.');

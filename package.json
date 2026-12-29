@@ -1,6 +1,6 @@
 {
   "name": "rebanho-holandes",
-  "version": "0.1.0",
+  "version": "0.8.0",
   "private": true,
   "engines": {
     "node": "^24.12.0"
@@ -20,10 +20,15 @@
     "db:up": "docker compose --env-file .env -f infra/compose.yaml up -d --wait",
     "db:generate": "drizzle-kit generate --config apps/api/drizzle.config.ts",
     "db:migrate": "npm run build:api && node dist/api/src/cli/migrar.js",
+    "copia:fazer": "node dist/api/src/cli/copia.js fazer",
+    "copia:verificar": "node dist/api/src/cli/copia.js verificar",
+    "copia:restaurar": "node dist/api/src/cli/copia.js restaurar",
+    "copia:conferir": "node dist/api/src/cli/copia.js conferir",
+    "publicacao:verificar": "node dist/api/src/cli/publicacao.js",
     "admin:criar": "npm run build:api && node dist/api/src/cli/admin.js",
     "carga:ficticia": "npm run build:api && node dist/api/src/cli/carga.js",
-    "test": "npm run build:api && node --test dist/api/test/acesso.test.js dist/api/test/rebanho.test.js dist/api/test/importacao.test.js dist/api/test/genealogia.test.js dist/api/test/producao.test.js dist/api/test/sanidade.test.js dist/api/test/estoque.test.js dist/api/test/reproducao.test.js dist/api/test/documentos.test.js dist/api/test/relatorios.test.js",
-    "test:navegador": "npm run build:api && node --test dist/api/test/navegador.test.js"
+    "test": "npm run build:api && node --test dist/api/test/acesso.test.js dist/api/test/rebanho.test.js dist/api/test/importacao.test.js dist/api/test/genealogia.test.js dist/api/test/producao.test.js dist/api/test/sanidade.test.js dist/api/test/estoque.test.js dist/api/test/reproducao.test.js dist/api/test/documentos.test.js dist/api/test/relatorios.test.js dist/api/test/auditoria.test.js dist/api/test/operacao.test.js",
+    "test:navegador": "npm run build:api && node --test dist/api/test/publicacao.test.js dist/api/test/navegador.test.js"
   },
   "dependencies": {
     "@angular/common": "21.2.28",

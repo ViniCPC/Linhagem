@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export function databaseUrl(teste = false): string {
@@ -11,6 +12,16 @@ export function databaseUrl(teste = false): string {
 }
 
 export const producao = process.env.NODE_ENV === 'production';
+/** Versão do pacote instalado. É a mesma da imagem e das cópias. */
+export const versao = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
+/** Servidores de passagem confiáveis à frente da API. Com zero, vale o endereço da conexão. */
+export const proxies = Number(process.env.PROXIES || 0);
+/** Pasta das cópias de segurança. */
+export function pastaCopias(): string {
+  const pasta = process.env.COPIAS_DIR;
+  if (!pasta && producao) throw new Error('Configure COPIAS_DIR em produção.');
+  return resolve(pasta || '.local/copias');
+}
 /** Pasta dos anexos. Fica fora de tudo o que o servidor web publica. */
 export function pastaArquivos(): string {
   const pasta = process.env.ARQUIVOS_DIR;

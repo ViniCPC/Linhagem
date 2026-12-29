@@ -48,7 +48,7 @@ export async function prepararApi() {
       return json;
     };
     const criar = (corpo: object, status = 201) => enviar('/animais', 'POST', corpo, status, operador);
-    return { url, base, requisitar, conta, enviar, criar, admin, operador, consulta, fechar };
+    return { url, senha, base, requisitar, conta, enviar, criar, admin, operador, consulta, fechar };
   } catch (e) {
     await fechar();
     throw e;

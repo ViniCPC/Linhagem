@@ -58,7 +58,10 @@ export const auditoria = pgTable(
     motivo: varchar({ length: 300 }).notNull(),
     detalhes: jsonb().$type<Record<string, unknown>>(),
   },
-  (t) => [index('auditoria_entidade_idx').on(t.entidade, t.entidadeId, t.instante)],
+  (t) => [
+    index('auditoria_entidade_idx').on(t.entidade, t.entidadeId, t.instante),
+    index('auditoria_instante_idx').on(t.instante, t.id),
+  ],
 );
 export const tentativas = pgTable(
   'tentativas_login',

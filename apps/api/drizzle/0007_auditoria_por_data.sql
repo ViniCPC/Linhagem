@@ -1,0 +1,1 @@
+CREATE INDEX "auditoria_instante_idx" ON "auditoria" USING btree ("instante","id");
