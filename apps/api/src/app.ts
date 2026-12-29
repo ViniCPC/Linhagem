@@ -47,7 +47,7 @@ class SaudeController {
   controllers: [SaudeController],
 })
 class AppModule {}
-export async function criarApp() {
+export async function criarApp({ servirInterface = producao } = {}) {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false });
   app.set('x-powered-by', false);
   app.set('trust proxy', proxies);
@@ -56,6 +56,6 @@ export async function criarApp() {
   app.useBodyParser('raw', { type: 'text/csv', limit: limiteBytes });
   app.useGlobalPipes(new SemNulos(), validacao);
   app.useGlobalFilters(new Erros());
-  if (producao) publicarInterface(app);
+  if (servirInterface) publicarInterface(app);
   return app;
 }

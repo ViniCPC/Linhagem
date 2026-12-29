@@ -1,4 +1,4 @@
-import { and, count, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, count, eq, isNull, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import type { Transacao } from '../../plataforma/banco';
 import { falha } from '../../plataforma/http';
 import {
@@ -14,10 +14,14 @@ import {
 } from '../../plataforma/schema';
 import { dataNaFazenda } from '../../plataforma/tempo';
 
+/** O último dia informado já está fora do período. */
+export function incluiDia(inicio: SQLWrapper, fim: SQLWrapper, dia: string) {
+  return sql<boolean>`${inicio} <= ${dia} and (${fim} is null or ${fim} > ${dia})`;
+}
 function periodoDeHoje(campo: SQL) {
   const hoje = dataNaFazenda();
   return sql`select ${campo} from ${lactacoes} where ${lactacoes.animalId} = ${animais.id}
-    and ${lactacoes.inicio} <= ${hoje} and (${lactacoes.fim} is null or ${lactacoes.fim} > ${hoje})`;
+    and ${incluiDia(lactacoes.inicio, lactacoes.fim, hoje)}`;
 }
 /** Animal com período documentado que inclui o dia de hoje. */
 export const emLactacao = () => sql`exists (${periodoDeHoje(sql`1`)})`;

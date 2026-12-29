@@ -11,8 +11,8 @@ const presentes = (ids: (string | null)[]) => ids.filter((id): id is string => i
 export const travarGenealogia = (tx: Transacao) =>
   tx.execute(sql`select pg_advisory_xact_lock(41012002)`);
 
-/** Recusa vínculos impossíveis antes da gravação. Exige a trava comum. */
-export async function conferirPais(tx: Transacao, id: string, { paiId, maeId }: Pais) {
+/** Verifica identidades sem acessar o banco. */
+export function conferirIdentidades(id: string, { paiId, maeId }: Pais) {
   if (paiId === id || maeId === id)
     throw falha(
       400,
@@ -22,6 +22,10 @@ export async function conferirPais(tx: Transacao, id: string, { paiId, maeId }: 
     );
   if (paiId && paiId === maeId)
     throw falha(400, 'PAIS_IGUAIS', 'Pai e mãe devem ser animais diferentes.', 'maeId');
+}
+/** Consultas e alterações da ascendência exigem a trava comum. */
+export async function conferirPais(tx: Transacao, id: string, { paiId, maeId }: Pais) {
+  conferirIdentidades(id, { paiId, maeId });
   const ids = presentes([paiId, maeId]);
   if (!ids.length) return;
   const achados = await tx.select({ id: animais.id }).from(animais).where(inArray(animais.id, ids));

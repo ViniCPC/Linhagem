@@ -27,8 +27,12 @@
     "publicacao:verificar": "node dist/api/src/cli/publicacao.js",
     "admin:criar": "npm run build:api && node dist/api/src/cli/admin.js",
     "carga:ficticia": "npm run build:api && node dist/api/src/cli/carga.js",
-    "test": "npm run build:api && node --test dist/api/test/acesso.test.js dist/api/test/rebanho.test.js dist/api/test/importacao.test.js dist/api/test/genealogia.test.js dist/api/test/producao.test.js dist/api/test/sanidade.test.js dist/api/test/estoque.test.js dist/api/test/reproducao.test.js dist/api/test/documentos.test.js dist/api/test/relatorios.test.js dist/api/test/auditoria.test.js dist/api/test/operacao.test.js",
-    "test:navegador": "npm run build:api && node --test dist/api/test/publicacao.test.js dist/api/test/navegador.test.js"
+    "test": "npm run build:api && npm run test:regressao && jest --runInBand --coverage",
+    "test:navegador": "npm run build:api && node --test dist/api/test/publicacao.test.js dist/api/test/navegador.test.js",
+    "test:regressao": "node --test dist/api/test/acesso.test.js dist/api/test/rebanho.test.js dist/api/test/importacao.test.js dist/api/test/genealogia.test.js dist/api/test/producao.test.js dist/api/test/sanidade.test.js dist/api/test/estoque.test.js dist/api/test/reproducao.test.js dist/api/test/documentos.test.js dist/api/test/relatorios.test.js dist/api/test/auditoria.test.js dist/api/test/operacao.test.js",
+    "test:retorno": "npm run build:api && node --test dist/api/test/retorno.test.js",
+    "test:caderno": "npm run build:api && jest --runInBand --coverage",
+    "test:demonstracao": "npm run build:api && jest --runInBand --testNamePattern=\"S1-06|S2-03|S3-11|S4-09|S5-14|S6-07|S7-13\" && node --test --test-name-pattern=S8-04 dist/api/test/operacao.test.js"
   },
   "dependencies": {
     "@angular/common": "21.2.28",
@@ -57,14 +61,21 @@
     "@angular/build": "21.2.34",
     "@angular/cli": "21.2.34",
     "@angular/compiler-cli": "21.2.28",
+    "@jest/globals": "30.5.2",
     "@types/express": "5.0.6",
     "@types/node": "24.19.5",
     "@types/pg": "8.23.1",
+    "@types/supertest": "6.0.3",
     "concurrently": "9.2.5",
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
+    "jest": "30.5.2",
+    "pdf-lib": "1.17.1",
     "playwright": "1.66.1",
     "prettier": "3.10.3",
+    "selfsigned": "5.5.0",
+    "sharp": "0.34.5",
+    "supertest": "7.3.2",
     "typescript": "5.9.3",
     "typescript-eslint": "8.78.0"
   }

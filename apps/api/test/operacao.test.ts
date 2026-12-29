@@ -27,6 +27,7 @@ import {
 import { concederAcesso, pastaMigracoes, situacaoDoEsquema } from '../src/plataforma/esquema';
 import { prepararApi, type Api } from './api';
 import { criarCliente, type Credencial } from './cliente';
+import { amostras, digest } from './amostras';
 
 const temFerramentas = !spawnSync(join(pastaPg(), 'pg_dump'), ['--version']).error;
 // Na integração contínua a ausência é uma falha. No computador, o teste avisa e segue.
@@ -36,7 +37,14 @@ const opcoes = {
 const recusa = (texto: RegExp) => (erro: unknown) => erro instanceof Aviso && texto.test(erro.message);
 const pdf = Buffer.from('%PDF-1.4\n% Laudo fictício de recuperação\n%%EOF\n');
 let api: Api, raiz: string, controle: Client;
-let animal: { id: string }, lote: { id: string }, documento: { id: string };
+let animal: { id: string }, lote: { id: string };
+const anexos: { id: string; sha256: string; tipo: string }[] = [];
+const caderno = Array.from({ length: 10 }, (_, i) => ({
+  brinco: String(47 + i).padStart(4, '0'),
+  nome: i ? 'Matriz ' + i : 'Mimosa',
+  sexo: 'F',
+  nascimento: '2022-05-04',
+}));
 const bancos: string[] = [];
 const local = () => ({ url: process.env.DATABASE_URL!, arquivos: api.base.arquivos });
 
@@ -82,11 +90,18 @@ const mover = async (url: string, quem: Credencial, tipo: string, quantidade: nu
   });
   assert.equal(r.status, 201, await r.clone().text());
 };
-async function anexar(url: string, quem: Credencial, animalId: string, conteudo: Buffer) {
-  const r = await fetch(`${url}/documentos?animalId=${animalId}&nome=laudo.pdf`, {
+async function anexar(
+  url: string,
+  quem: Credencial,
+  animalId: string,
+  conteudo: Buffer,
+  nome = 'laudo.pdf',
+  tipo = 'application/pdf',
+) {
+  const r = await fetch(`${url}/documentos?animalId=${animalId}&nome=${encodeURIComponent(nome)}`, {
     method: 'POST',
     headers: {
-      'content-type': 'application/pdf',
+      'content-type': tipo,
       origin: origem,
       cookie: quem.cookie,
       'x-csrf-token': quem.csrf,
@@ -101,7 +116,8 @@ before(async () => {
   api = await prepararApi();
   controle = new Client({ connectionString: process.env.DATABASE_URL });
   await controle.connect();
-  animal = await api.criar({ brinco: '0047', nome: 'Mimosa', sexo: 'F', nascimento: '2022-05-04' });
+  animal = await api.criar(caderno[0]);
+  for (const linha of caderno.slice(1)) await api.criar(linha);
   await api.enviar(
     `/animais/${animal.id}/producoes`,
     'POST',
@@ -124,7 +140,23 @@ before(async () => {
   );
   await mover(api.url, api.admin, 'ENTRADA', 10);
   await mover(api.url, api.admin, 'SAIDA', 3);
-  documento = await anexar(api.url, api.operador, animal.id, pdf);
+  await api.enviar(
+    '/lotes',
+    'POST',
+    {
+      touroId: touro.id,
+      fornecedorId: fornecedor.id,
+      codigo: 'SEM-MOVIMENTO',
+      localizacao: 'Botijão 2',
+      custoSituacao: 'DESCONHECIDO',
+    },
+    201,
+  );
+  for (const a of await amostras()) {
+    const doc = await anexar(api.url, api.operador, animal.id, a.bytes, a.nome, a.tipo);
+    assert.equal(doc.sha256, digest(a.bytes));
+    anexos.push({ id: doc.id, sha256: doc.sha256, tipo: a.tipo });
+  }
 });
 after(async () => {
   for (const nome of bancos) await controle?.query(`drop database if exists ${nome} with (force)`);
@@ -133,65 +165,110 @@ after(async () => {
   if (raiz) await rm(raiz, { recursive: true, force: true });
 });
 
-test('a cópia restaurada tem ficha, histórico, anexo, extrato e painel iguais', opcoes, async () => {
-  const rotas = [
-    `/animais/${animal.id}`,
-    `/animais/${animal.id}/historico`,
-    `/animais/${animal.id}/producoes?de=2026-01-01&ate=2026-01-31`,
-    `/documentos?animalId=${animal.id}`,
-    `/lotes/${lote.id}/movimentos`,
-    '/relatorios/estoque',
-    '/relatorios/rebanho',
-    '/painel?de=2026-01-01&ate=2026-01-31',
-  ];
-  const ler = async (url: string, quem: Credencial) =>
-    Promise.all(
-      rotas.map(async (rota) => {
-        const r = await fetch(url + rota, { headers: { cookie: quem.cookie } });
-        assert.equal(r.status, 200, rota);
-        return r.json();
-      }),
-    );
-  const antes = await ler(api.url, api.admin);
-  const { destino, manifesto } = await copiar(local(), join(raiz, 'copias'));
-  assert.equal(manifesto.versao, versao);
-  assert.deepEqual(manifesto.estoque, { doses: 7, extrato: 7, divergentes: 0 });
-  assert.equal(manifesto.documentos.length, 1);
-  assert.ok(!('sessoes' in manifesto.tabelas));
-  // Uma mudança posterior não aparece na cópia.
-  await api.criar({ brinco: '9999' });
-  const url = await novoBanco();
-  const arquivos = join(raiz, 'arquivos-restaurados');
-  const { situacao, duracaoMs } = await restaurar(destino, { url, arquivos });
-  assert.deepEqual([situacao.documentos, situacao.ausentes, situacao.semRegistro], [1, [], []]);
-  assert.ok(duracaoMs > 0);
-  await comAmbiente(url, arquivos, async () => {
-    const app = await criarApp();
-    try {
-      await app.listen(0, '127.0.0.1');
-      const nova = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}/api/v1`;
-      for (const quem of [api.admin, api.operador, api.consulta]) {
-        const r = await fetch(nova + '/auth/eu', { headers: { cookie: quem.cookie } });
-        assert.equal(r.status, 401);
-      }
-      // A senha continua a mesma, então a pessoa entra de novo.
-      const admin = await criarCliente(nova, api.senha).login('admin@example.test');
-      assert.deepEqual(await ler(nova, admin), antes);
-      const r = await fetch(`${nova}/documentos/${documento.id}/arquivo`, {
-        headers: { cookie: admin.cookie },
-      });
-      assert.deepEqual(Buffer.from(await r.arrayBuffer()), pdf);
-      // A instalação restaurada aceita novos registros, com a sequência do extrato no lugar certo.
-      await mover(nova, admin, 'SAIDA', 1);
-      const trilha = await fetch(nova + '/auditoria?acao=RESTAURACAO', {
-        headers: { cookie: admin.cookie },
-      });
-      assert.equal((await trilha.json()).total, 1);
-    } finally {
-      await app.close();
-    }
-  });
+test('S8-06 e S8-11 | dez fichas do caderno fictício e todos os saldos', async () => {
+  const fichas = await api.enviar('/animais', 'GET', undefined, 200);
+  assert.deepEqual(
+    fichas.itens.map(({ brinco, nome, sexo, nascimento }: (typeof caderno)[number]) => ({
+      brinco,
+      nome,
+      sexo,
+      nascimento,
+    })),
+    caderno,
+  );
+  const { rows } = await controle.query(
+    `select l.saldo,coalesce(sum(m.variacao),0)::int as extrato,count(m.id)::int as movimentos from lotes l left join movimentos m on m.lote_id=l.id group by l.id order by l.codigo`,
+  );
+  assert.deepEqual(rows, [
+    { saldo: 7, extrato: 7, movimentos: 2 },
+    { saldo: 0, extrato: 0, movimentos: 0 },
+  ]);
 });
+test(
+  'S8-03, S8-04 e S8-05 | a cópia restaurada tem ficha, histórico, anexo, extrato e painel iguais',
+  opcoes,
+  async () => {
+    const rotas = [
+      '/animais',
+      '/auditoria?entidade=animais',
+      `/animais/${animal.id}`,
+      `/animais/${animal.id}/historico`,
+      `/animais/${animal.id}/producoes?de=2026-01-01&ate=2026-01-31`,
+      `/documentos?animalId=${animal.id}`,
+      `/lotes/${lote.id}/movimentos`,
+      '/relatorios/estoque',
+      '/relatorios/rebanho',
+      '/painel?de=2026-01-01&ate=2026-01-31',
+    ];
+    const ler = async (url: string, quem: Credencial) =>
+      Promise.all(
+        rotas.map(async (rota) => {
+          const r = await fetch(url + rota, { headers: { cookie: quem.cookie } });
+          assert.equal(r.status, 200, rota);
+          return r.json();
+        }),
+      );
+    const antes = await ler(api.url, api.admin);
+    const { destino, manifesto } = await copiar(local(), join(raiz, 'copias'));
+    assert.equal(manifesto.versao, versao);
+    assert.deepEqual(manifesto.estoque, { doses: 7, extrato: 7, divergentes: 0 });
+    assert.equal(manifesto.documentos.length, 3);
+    assert.ok(!('sessoes' in manifesto.tabelas));
+    // Uma mudança posterior não aparece na cópia.
+    await api.criar({ brinco: '9999' });
+    const url = await novoBanco();
+    const arquivos = join(raiz, 'arquivos-restaurados');
+    const { situacao, duracaoMs } = await restaurar(destino, { url, arquivos });
+    assert.deepEqual([situacao.documentos, situacao.ausentes, situacao.semRegistro], [3, [], []]);
+    assert.ok(duracaoMs > 0);
+    await comAmbiente(url, arquivos, async () => {
+      const app = await criarApp();
+      try {
+        await app.listen(0, '127.0.0.1');
+        const nova = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}/api/v1`;
+        for (const quem of [api.admin, api.operador, api.consulta]) {
+          const r = await fetch(nova + '/auth/eu', { headers: { cookie: quem.cookie } });
+          assert.equal(r.status, 401);
+        }
+        // A senha continua a mesma, então a pessoa entra de novo.
+        const admin = await criarCliente(nova, api.senha).login('admin@example.test');
+        assert.deepEqual(await ler(nova, admin), antes);
+        for (const d of anexos) {
+          const r = await fetch(nova + '/documentos/' + d.id + '/arquivo', {
+            headers: { cookie: admin.cookie },
+          });
+          assert.equal(r.status, 200);
+          assert.equal(r.headers.get('content-type'), d.tipo);
+          assert.equal(digest(Buffer.from(await r.arrayBuffer())), d.sha256);
+        }
+        console.log(
+          'Ensaio S8',
+          JSON.stringify({
+            versao,
+            esquema: manifesto.esquema.ultima,
+            inicio: manifesto.inicio,
+            restauracaoMs: duracaoMs,
+            contagens: Object.fromEntries(
+              ['animais', 'auditoria', 'lotes', 'movimentos', 'documentos'].map((t) => [
+                t,
+                manifesto.tabelas[t].linhas,
+              ]),
+            ),
+            estoque: manifesto.estoque,
+          }),
+        );
+        // A instalação restaurada aceita novos registros, com a sequência do extrato no lugar certo.
+        await mover(nova, admin, 'SAIDA', 1);
+        const trilha = await fetch(nova + '/auditoria?acao=RESTAURACAO', {
+          headers: { cookie: admin.cookie },
+        });
+        assert.equal((await trilha.json()).total, 1);
+      } finally {
+        await app.close();
+      }
+    });
+  },
+);
 
 test('cópia feita durante lançamentos continua coerente', opcoes, async () => {
   let parar = false;
@@ -211,7 +288,7 @@ test('cópia feita durante lançamentos continua coerente', opcoes, async () => 
   await restaurar(destino, { url: await novoBanco(), arquivos: join(raiz, 'arquivos-em-uso') });
 });
 
-test('a restauração recusa destino ocupado e cópia alterada ou incompleta', opcoes, async () => {
+test('S8-07 | a restauração recusa destino ocupado e cópia alterada ou incompleta', opcoes, async () => {
   const { destino } = await copiar(local(), join(raiz, 'recusas'));
   const vazia = join(raiz, 'vazia');
   await assert.rejects(restaurar(destino, { ...local(), arquivos: vazia }), recusa(/não está vazio/));
@@ -268,7 +345,7 @@ test('anexo perdido impede a cópia, é apontado na conferência e não deixa so
   await rm(join(api.base.arquivos, 'solto'));
 });
 
-test('a vigilância acusa cópia antiga e a retenção preserva as mais novas', opcoes, async () => {
+test('S8-08 | a vigilância acusa cópia antiga e a retenção preserva as mais novas', opcoes, async () => {
   const pasta = join(raiz, 'retencao');
   await assert.rejects(verificarUltima(pasta, 26), recusa(/nenhuma cópia/));
   const { destino } = await copiar(local(), pasta);
@@ -279,7 +356,14 @@ test('a vigilância acusa cópia antiga e a retenção preserva as mais novas', 
     await writeFile(join(antiga, 'manifesto.json'), JSON.stringify({ ...manifesto, inicio }));
   };
   await envelhecer('2026-01-01T030000Z', '2026-01-01T03:00:00.000Z');
-  await assert.rejects(verificarUltima(pasta, 26), recusa(/tem \d+ horas/));
+  await assert.rejects(verificarUltima(pasta, 26), recusa(/tem \d+ horas.*2026-01-01T03:00:00/));
+  // O agendador pode encaminhar esta saída à pessoa de plantão. No ensaio só capturamos o aviso.
+  const alerta = spawnSync(process.execPath, ['dist/api/src/cli/copia.js', 'verificar', '26'], {
+    env: { ...process.env, COPIAS_DIR: pasta },
+    encoding: 'utf8',
+  });
+  assert.equal(alerta.status, 1);
+  assert.match(alerta.stderr, /Última cópia íntegra em 2026-01-01T03:00:00/);
   await mkdir(join(pasta, '2026-01-02T030000Z'));
   await mkdir(join(pasta, 'anotacoes'));
   const { destino: nova } = await copiar(local(), pasta, 2);
@@ -288,7 +372,7 @@ test('a vigilância acusa cópia antiga e a retenção preserva as mais novas', 
   assert.equal((await verificarUltima(pasta, 26)).ultima, nova);
 });
 
-test('a migração exige cópia recente deste banco e roda uma vez', opcoes, async () => {
+test('S8-02 | a migração exige cópia recente deste banco e roda uma vez', opcoes, async () => {
   const daApi = local();
   const url = await novoBanco();
   const arquivos = join(raiz, 'arquivos-migracao');
@@ -306,6 +390,22 @@ test('a migração exige cópia recente deste banco e roda uma vez', opcoes, asy
     const banco = new Banco();
     const copias = join(raiz, 'antes-de-migrar');
     try {
+      // Dados anteriores a 0008. Não usar o modelo novo para semear a estrutura antiga.
+      await banco.pool.query(`
+ with u as (insert into usuarios(nome,email,senha_hash,perfil) values('Ensaio','migracao@example.test','sem-acesso','ADMIN') returning id),
+ a as (insert into animais(origem,nome,sexo) values('EXTERNO','Raio','M') returning id),
+ t as (insert into touros(animal_id,central,codigo) select id,'A','T1' from a returning id),
+ f as (insert into fornecedores(nome) values('Amostra') returning id),
+ l as (insert into lotes(touro_id,fornecedor_id,codigo,localizacao,custo_situacao,saldo) select t.id,f.id,'L1','A','DESCONHECIDO',7 from t,f returning id)
+ insert into movimentos(lote_id,tipo,variacao,saldo_apos,motivo,autor_id) select l.id,'ENTRADA',7,7,'Abertura',u.id from l,u`);
+      const ler = async () =>
+        (
+          await banco.pool.query(
+            `select l.id,l.saldo,l.fornecedor_id,l.touro_id,t.animal_id,m.id as entrada,m.variacao,m.autor_id from lotes l join touros t on t.id=l.touro_id join movimentos m on m.lote_id=l.id`,
+          )
+        ).rows;
+      const antes = await ler();
+      assert.equal(antes.length, 1);
       await assert.rejects(migrar(banco, { copias }), recusa(/Faça uma cópia antes/));
       // A cópia de outro banco, com outra estrutura, não serve.
       await copiar(daApi, copias);
@@ -314,6 +414,10 @@ test('a migração exige cópia recente deste banco e roda uma vez', opcoes, asy
       await copiar({ url, arquivos }, copias);
       const [a, b] = await Promise.all([migrar(banco, { copias }), migrar(banco, { copias })]);
       assert.deepEqual([...a, ...b], [ultima.tag]);
+      assert.deepEqual(await ler(), antes);
+      assert.deepEqual((await banco.pool.query('select ativo,saldo from lotes')).rows, [
+        { ativo: true, saldo: 7 },
+      ]);
       assert.deepEqual((await situacaoDoEsquema(banco.pool)).pendentes, []);
       assert.deepEqual(await migrar(banco, { copias: join(raiz, 'inexistente') }), []);
     } finally {

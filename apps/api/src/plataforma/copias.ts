@@ -246,7 +246,9 @@ export async function verificarUltima(pasta: string, horas: number) {
   const manifesto = await conferirCopia(ultima);
   const idade = (Date.now() - Date.parse(manifesto.inicio)) / 3600000;
   if (idade > horas)
-    throw new Aviso(`A última cópia tem ${Math.floor(idade)} horas. O limite é de ${horas}.`);
+    throw new Aviso(
+      `A última cópia tem ${Math.floor(idade)} horas. O limite é de ${horas}. Última cópia íntegra em ${manifesto.inicio}.`,
+    );
   return { ultima, manifesto };
 }
 /** Restaura em um banco vazio e em uma pasta vazia. Nunca escreve sobre dados existentes. */

@@ -111,7 +111,7 @@ test('entrada com caractere nulo ou corpo grande é recusada sem falha interna',
   assert.equal(grande.status, 413);
   assert.equal((await grande.json()).codigo, 'CORPO_GRANDE');
 });
-test('logs não contêm senha, cookie, token CSRF ou corpo de login', async (t) => {
+test('S1-15 P0 | logs não contêm senha, cookie, token CSRF ou corpo de login', async (t) => {
   const linhas: string[] = [];
   for (const nivel of ['log', 'info', 'warn', 'error', 'debug'] as const)
     t.mock.method(console, nivel, (...args: unknown[]) => linhas.push(args.map(String).join(' ')));

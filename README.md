@@ -322,6 +322,14 @@ A API recusa iniciar se faltar uma migração. A migração em produção exige 
 
 ## Verificação
 
+O [caderno das oito sprints](docs/testes/caderno.md) reúne os 128 cenários, os resultados por código, a cobertura e as pendências de aceite. Há também um [registro histórico dos 24 primeiros casos](docs/testes/s1-s2.md). Para a regressão curta da página 19, execute `npm run test:demonstracao` com as ferramentas do PostgreSQL 18 instaladas.
+
+A migração `0008_lote_retificacao` mantém os lotes existentes ativos. ADMIN pode retirar um lote das opções de inseminação e registrar uma retificação pelo campo `retificaId` sem excluir o resultado anterior. A baixa e a inseminação são confirmadas juntas. Confira a [compatibilidade antes de voltar uma versão](docs/piloto/operacao.md#voltar-à-versão-anterior).
+
+O comando `npm test` compila a API, executa a regressão com o executor do Node e mede a cobertura dos casos Jest com Supertest. Para repetir apenas as suítes Jest, execute `npm run test:caderno`. Os resultados de linhas, funções e ramificações ficam em `coverage/index.html` e `coverage/coverage-summary.json`. O workflow também publica o artefato `cobertura-caderno`.
+
+O Jest usa um certificado temporário em memória e as opções de produção dos cookies, em um servidor HTTPS de loopback. Ele reinicia as contas fictícias e os dados do banco descartável a cada cenário de API. Os casos de tela e instalação limpa têm procedimentos próprios no caderno.
+
 ```sh
 npm run lint
 npm run typecheck

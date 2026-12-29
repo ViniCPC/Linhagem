@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, between, count, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, between, count, desc, eq, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { Banco, violou } from '../../plataforma/banco';
 import { falha, type Pedido } from '../../plataforma/http';
 import { coletasTanque, producoes, usuarios } from '../../plataforma/schema';
@@ -9,6 +9,13 @@ import { confirmarEscrita } from '../identidade/usuarios.service';
 import { AnimaisService } from '../rebanho/animais.service';
 import { CorrigirProducao, CorrigirTanque, LancarProducao, LancarTanque, Periodo } from './dto';
 
+export function totaisDeLeite(litros: SQLWrapper) {
+  return {
+    totalLitros: sql<string>`coalesce(sum(${litros}), 0.00)::text`,
+    mediaLitros: sql<string | null>`trim_scale(avg(${litros}))::text`,
+    diasMedidos: count(),
+  };
+}
 const repetida = (mensagem: string) => falha(409, 'DIA_JA_LANCADO', mensagem, 'data');
 const diaDoAnimal = () => repetida('Este animal já tem um total nesta data. Corrija o lançamento.');
 const diaDoTanque = () => repetida('O tanque já tem um total nesta data. Corrija o lançamento.');
@@ -73,14 +80,7 @@ export class MedicoesService {
           .where(onde)
           .orderBy(desc(tabela.data));
         // O banco soma em decimal. Dias sem lançamento ficam fora do denominador.
-        const [totais] = await tx
-          .select({
-            totalLitros: sql<string>`coalesce(sum(${tabela.litros}), 0.00)::text`,
-            mediaLitros: sql<string | null>`trim_scale(avg(${tabela.litros}))::text`,
-            diasMedidos: count(),
-          })
-          .from(tabela)
-          .where(onde);
+        const [totais] = await tx.select(totaisDeLeite(tabela.litros)).from(tabela).where(onde);
         const rastro = await correcoes(
           tx,
           entidade,

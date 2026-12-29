@@ -269,6 +269,9 @@ test('produção e saúde | lacuna, correção, tanque separado e pendência', a
     await page.getByLabel('De', { exact: true }).fill('2026-01-10');
     await page.getByLabel('De', { exact: true }).blur();
     await page.getByText('0,00 L').waitFor();
+    const lancamento = page.waitForRequest(
+      (req) => req.url().endsWith('/producoes') && req.method() === 'POST',
+    );
     for (const [data, litros] of [
       ['2026-01-10', '25,50'],
       ['2026-01-12', '27'],
@@ -282,7 +285,9 @@ test('produção e saúde | lacuna, correção, tanque separado e pendência', a
       await page.getByRole('button', { name: 'Confirmar lançamento' }).click();
       await page.getByText('Lançamento gravado').waitFor();
     }
+    assert.equal((await lancamento).postDataJSON().litros, '25.50');
     await page.getByText('52,50 L registrados em 2 dias de 3.').waitFor();
+    await page.getByRole('dialog').locator('.dias').getByText('25,50 L', { exact: true }).waitFor();
     await page.getByText('Média de 26,25 L por dia medido.').waitFor();
     assert.equal(await page.getByText('Sem lançamento').count(), 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -524,6 +529,11 @@ test('reprodução | dose única enviada duas vezes, histórico, parto e cancela
     await semRolagem();
     await page.screenshot({ path: resolve(evidencias, 'inseminacao-celular.png') });
     // O servidor grava, a resposta se perde e a pessoa envia de novo.
+    const chaves: string[] = [];
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().endsWith('/inseminacoes'))
+        chaves.push(req.headers()['idempotency-key']);
+    });
     let perdidas = 0;
     await page.route(
       (url) => url.pathname.endsWith('/inseminacoes'),
@@ -538,15 +548,20 @@ test('reprodução | dose única enviada duas vezes, histórico, parto e cancela
     await page.getByRole('alert').filter({ hasText: 'A confirmação não chegou.' }).waitFor();
     await page.getByRole('button', { name: 'Gravar inseminação' }).click();
     await page.getByText('Saldo do lote após a baixa: 0.').waitFor();
+    assert.ok(chaves[0]);
+    assert.deepEqual(chaves, [chaves[0], chaves[0]]);
     const contar = `select (select count(*)::int from inseminacoes) eventos,
       (select count(*)::int from movimentos where inseminacao_id is not null) baixas`;
     assert.deepEqual(await consultar(contar), [{ eventos: 1, baixas: 1 }]);
     await page.getByRole('button', { name: 'Registrar inseminação' }).click();
     await page.getByRole('button', { name: 'Histórico', exact: true }).click();
-    await page.getByLabel('Fonte do registro').fill('Caderno 1, sem data');
+    await page.getByLabel('Data, se conhecida').fill('2025-12-10');
+    await page.getByLabel('Fonte do registro').fill('Caderno anterior');
     await page.getByRole('button', { name: 'Gravar inseminação' }).click();
     await page.getByText('O estoque não mudou.').waitFor();
-    await evento('Data desconhecida · Histórico').getByText('Touro não informado').waitFor();
+    await evento('10/12/2025 · Histórico').getByText('Touro não informado').waitFor();
+    const ordem = await ficha.getByRole('article').allTextContents();
+    assert.ok(ordem[0].includes('10/01/2026') && ordem[1].includes('10/12/2025'));
     assert.deepEqual(await consultar(contar), [{ eventos: 2, baixas: 1 }]);
     const atual = evento('10/01/2026 · Atual');
     await atual.getByRole('button', { name: 'Informar resultado' }).click();
@@ -555,6 +570,14 @@ test('reprodução | dose única enviada duas vezes, histórico, parto e cancela
     await page.getByLabel('Quem informou').fill('Veterinário fictício');
     await page.getByRole('button', { name: 'Gravar resultado' }).click();
     await atual.getByText('Informado por Veterinário fictício').waitFor();
+    await atual.getByRole('button', { name: 'Informar resultado' }).click();
+    const retificar = atual.getByLabel('Retificar registro');
+    await retificar.selectOption({ index: 1 });
+    await atual.getByLabel('Data do resultado').fill('2026-02-20');
+    await atual.getByRole('combobox', { name: 'Resultado', exact: true }).selectOption('INCONCLUSIVO');
+    await atual.getByLabel('Quem informou').fill('Revisão de ensaio');
+    await atual.getByRole('button', { name: 'Gravar resultado' }).click();
+    await atual.getByText(/Retifica .*20\/02\/2026/).waitFor();
     await semRolagem();
     await page.screenshot({ path: resolve(evidencias, 'reproducao-celular.png') });
     // O extrato mostra uma única saída e volta para a ficha.
@@ -586,6 +609,7 @@ test('reprodução | dose única enviada duas vezes, histórico, parto e cancela
     await page.getByRole('button', { name: 'Ficha', exact: true }).click();
     await evento('Crias: 0302 · Safira, 0303 · Topázio').waitFor();
     await evento('Resultado informado: prenhe').waitFor();
+    await evento('Retificação de resultado').waitFor();
     await ficha.getByText('Inseminação histórica').scrollIntoViewIfNeeded();
     await page.screenshot({ path: resolve(evidencias, 'historico-celular.png') });
     await page.getByRole('button', { name: 'Reprodução', exact: true }).click();
@@ -606,8 +630,9 @@ test('reprodução | dose única enviada duas vezes, histórico, parto e cancela
     await page.getByRole('alert').filter({ hasText: 'Cancele o parto antes.' }).waitFor();
     await page.screenshot({ path: resolve(evidencias, 'cancelamento-celular.png') });
     await parto.getByRole('button', { name: 'Cancelar parto' }).click();
-    await page.getByLabel('Motivo do cancelamento').fill('Mãe trocada');
-    await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await parto.getByLabel('Motivo do cancelamento').fill('Mãe trocada');
+    assert.equal(await parto.getByLabel('Motivo do cancelamento').inputValue(), 'Mãe trocada');
+    await parto.getByRole('button', { name: 'Confirmar cancelamento' }).click();
     await page
       .getByText('Parto cancelado.')
       .waitFor()
@@ -685,6 +710,23 @@ test('relatórios | painel até a lista e o CSV, anexo com nova tentativa e perf
     await cartao.locator('.medida strong').waitFor();
     assert.equal(await cartao.locator('.medida strong').innerText(), String(ativos));
     await page.screenshot({ path: resolve(evidencias, 'painel-computador.png'), fullPage: true });
+    // S7-16. Verificar também os cartões sem medições e voltar sem filtros.
+    const todos = page.locator('.cartoes article');
+    assert.equal(await todos.count(), 6);
+    for (let i = 0; i < 6; i++) {
+      const item = todos.nth(i);
+      const valor = await item.locator('.medida strong, .medida .ausente').innerText();
+      await item.getByRole('link').click();
+      const resumo = page.locator('.totais-relatorio');
+      await resumo.waitFor();
+      const valores = await resumo.locator('dd').allInnerTexts();
+      assert.ok(valores.includes(valor), valor + ' em ' + valores.join(', '));
+      await page.getByRole('button', { name: 'Limpar filtros' }).click();
+      await page.waitForURL((url) => url.search === '' && url.pathname.startsWith('/relatorios/'));
+      await resumo.waitFor();
+      await page.getByRole('link', { name: 'Painel', exact: true }).click();
+      await cartao.locator('.medida strong').waitFor();
+    }
     // A mesma contagem no cartão, na lista e no arquivo.
     await cartao.getByRole('link', { name: 'Ver registros de Animais ativos' }).click();
     const totais = page.locator('.totais-relatorio');
@@ -897,7 +939,7 @@ test('piloto | operador registra e vê como pedir correção; administrador conf
     await ctx.close();
   }
 });
-test('celular | consulta por brinco, permissão e sessão expirada', async () => {
+test('S1-14 P1 | celular, consulta por brinco, permissão e sessão expirada', async () => {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -938,6 +980,77 @@ test('celular | consulta por brinco, permissão e sessão expirada', async () =>
     await page.getByLabel('Situação dos animais').selectOption('arquivados');
     await page.getByRole('heading', { name: 'Acesse sua conta' }).waitFor();
     await page.getByText('Sua sessão expirou. Entre novamente.').waitFor();
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('S2-15, S4-16, S5-06, S8-10 | busca, painel e novas tentativas no celular', async () => {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'pt-BR',
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(9000);
+  const botao = (name: string) => page.getByRole('button', { name, exact: true });
+  const busca = page.getByLabel('Brinco ou nome do animal');
+  const modal = page.getByRole('dialog');
+  const abrir = async () => {
+    await busca.fill('0047');
+    await botao('Buscar').click();
+    await page.getByText('1 animal', { exact: true }).waitFor();
+    await botao('Abrir ficha 0047').click();
+    await modal.getByRole('heading', { name: 'Brinco 0047' }).waitFor();
+  };
+  try {
+    // Cenário independente das outras telas. Somente dados fictícios na base de ensaio.
+    await base.banco.pool.query(`truncate animais,fornecedores cascade;
+ insert into animais(brinco,nome,sexo) values('0047','Mimosa','F'),('0052','Lua','F'),('0053','Flor','F');
+ insert into lactacoes(animal_id,inicio) select id,'2026-01-01' from animais where brinco in ('0047','0052');
+ insert into lactacoes_pendentes(animal_id,informada_em,fonte) select id,'2026-01-01','Caderno' from animais where brinco='0053'`);
+    await page.goto(endereco);
+    await page.getByLabel('E-mail', { exact: true }).fill(email);
+    await page.getByLabel('Senha', { exact: true }).fill(senha);
+    await botao('Entrar').click();
+    await page.getByLabel('Sexo dos animais').selectOption('F');
+    await abrir();
+    await modal.getByText('Mimosa', { exact: true }).waitFor();
+    await botao('Corrigir ficha').click();
+    await page.getByLabel('Nome (opcional)').fill('Mimosa II');
+    await page.getByLabel('Motivo da correção').fill('Conferência');
+    await botao('Salvar ficha').click();
+    await page.getByText('Ficha atualizada.').waitFor();
+    await botao('Fechar ficha').click();
+    assert.equal(await busca.inputValue(), '0047');
+    assert.equal(await page.getByLabel('Sexo dos animais').inputValue(), 'F');
+    await page.getByRole('row').filter({ hasText: '0047' }).getByText('Mimosa II').waitFor();
+    await page.reload();
+    await abrir();
+    await modal.getByText('Mimosa II', { exact: true }).waitFor();
+    await botao('Produção').click();
+    await modal.getByText(/registrados em 0 dias/).waitFor();
+    await page.route('**/producoes?*', (r) => r.abort(), { times: 1 });
+    await botao('Ficha').click();
+    await botao('Produção').click();
+    await modal.getByRole('alert').getByText('Tentar novamente').waitFor();
+    assert.equal(await modal.getByText(/registrados em 0 dias/).count(), 0);
+    await modal.getByText('Tentar novamente').click();
+    await modal.getByText(/registrados em 0 dias/).waitFor();
+    const lotes = await base.banco.pool
+      .query(`with a as (insert into animais(origem,nome,sexo) values('EXTERNO','Raio','M') returning id),
+ t as (insert into touros(animal_id,central,codigo) select id,'Central','CT' from a returning id),
+ f as (insert into fornecedores(nome) values('Ensaio') returning id)
+ insert into lotes(touro_id,fornecedor_id,codigo,localizacao,custo_situacao,custo_centavos)
+ select t.id,f.id,codigo,'A',situacao::situacao_custo,custo from t,f,(values ('L1','DESCONHECIDO',null),('L2','INFORMADO',0)) v(codigo,situacao,custo) returning id,codigo`);
+    for (const l of lotes.rows) {
+      await page.goto(endereco + '/estoque/lotes/' + l.id);
+      await page
+        .locator('dd')
+        .filter({ hasText: l.codigo === 'L1' ? 'Desconhecido' : /R\$\s*0,00/ })
+        .waitFor();
+    }
   } finally {
     await ctx.close();
   }

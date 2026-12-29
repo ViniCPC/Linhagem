@@ -5,6 +5,7 @@
     "moduleResolution": "Node16",
     "outDir": "../../dist/api",
     "rootDir": ".",
+    "sourceMap": true,
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
     "types": ["node"]
