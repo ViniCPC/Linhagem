@@ -1,0 +1,85 @@
+<main class="workspace">
+  <div class="page-head">
+    <div>
+      <p class="kicker">Administração</p>
+      <h1>Auditoria</h1>
+    </div>
+  </div>
+  <nav class="abas" aria-label="Seções da administração">
+    <a routerLink="/usuarios">Contas</a>
+    <a routerLink="/auditoria" aria-current="page">Auditoria</a>
+  </nav>
+  <form class="toolbar filtros" aria-label="Filtros da auditoria" (submit)="filtrar($event)">
+    <label>De <input type="date" name="de" [value]="filtro('de')" [max]="hoje" /></label>
+    <label>até <input type="date" name="ate" [value]="filtro('ate')" [max]="hoje" /></label>
+    <select name="entidade" aria-label="Tipo de registro">
+      <option value="">Todos os registros</option>
+      @for(e of entidades;track e[0]){
+      <option [value]="e[0]" [selected]="e[0]===filtro('entidade')">{{e[1]}}</option>
+      }
+    </select>
+    <select name="acao" aria-label="Ação">
+      <option value="">Todas as ações</option>
+      @for(x of acoes;track x[0]){
+      <option [value]="x[0]" [selected]="x[0]===filtro('acao')">{{x[1]}}</option>
+      }
+    </select>
+    <select name="autorId" aria-label="Autor">
+      <option value="">Todos os autores</option>
+      @if(contas.hasValue()){@for(c of contas.value();track c.id){
+      <option [value]="c.id" [selected]="c.id===filtro('autorId')">{{c.nome}}</option>
+      }}
+    </select>
+    @if(filtro('entidadeId');as id){<input type="hidden" name="entidadeId" [value]="id" />}
+    <button class="secondary">Filtrar</button>
+  </form>
+  @if(filtro('entidadeId')){
+  <p class="nota">
+    Mostrando um único registro.
+    <a class="elo" routerLink="/auditoria">Ver todos</a>
+  </p>
+  } @if(registros.error()){
+  <div role="alert" class="alerta">
+    {{mensagem(registros.error())}}
+    <button class="text-btn" (click)="registros.reload()">Tentar novamente</button>
+  </div>
+  }@else if(registros.hasValue()){ @let r=registros.value(); @for(x of r.itens;track x.id){
+  <article class="evento">
+    <strong>{{nomeEntidade(x)}} · {{nomeAcao(x)}}</strong>
+    <small>{{quando(x.instante)}} · {{x.autor||'Sistema'}}</small>
+    <p>{{x.motivo}}</p>
+    @for(m of mudancas(x);track m.campo){
+    <small>{{m.campo}}: {{m.antes}} → {{m.depois}}</small>
+    } @if(x.entidade==='animais'){
+    <a
+      class="elo"
+      routerLink="/rebanho"
+      [queryParams]="{ficha:x.entidadeId}"
+      [attr.aria-label]="'Abrir ficha, '+quando(x.instante)"
+      >Abrir ficha</a
+    >
+    } @if(!filtro('entidadeId')){
+    <a
+      class="elo"
+      routerLink="/auditoria"
+      [queryParams]="{entidade:x.entidade,entidadeId:x.entidadeId}"
+      [attr.aria-label]="'Ver tudo sobre este registro, '+nomeEntidade(x)+', '+quando(x.instante)"
+      >Ver tudo sobre este registro</a
+    >
+    }
+  </article>
+  }@empty{
+  <div class="vazio">
+    <h2>Nenhuma ação neste filtro</h2>
+    <p>Confira o período e os demais filtros.</p>
+  </div>
+  } @if(r.total>r.limite){
+  <div class="paginas">
+    <span>{{inteiro(r.total)}} ações · Página {{r.pagina}} de {{inteiro(teto(r.total/r.limite))}}</span>
+    <button [disabled]="r.pagina===1" (click)="paginar(r.pagina-1)">Anterior</button>
+    <button [disabled]="r.pagina*r.limite>=r.total" (click)="paginar(r.pagina+1)">Próxima</button>
+  </div>
+  } }@else{
+  <p role="status" class="aviso">Consultando a auditoria…</p>
+  }
+</main>

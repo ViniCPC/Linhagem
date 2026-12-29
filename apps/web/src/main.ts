@@ -33,6 +33,11 @@ bootstrapApplication(App, {
         loadComponent: () => import('./app/features/usuarios/usuarios').then((m) => m.Usuarios),
       },
       {
+        path: 'auditoria',
+        canActivate: [protegerAdmin],
+        loadComponent: () => import('./app/features/auditoria/auditoria').then((m) => m.Auditoria),
+      },
+      {
         path: 'tanque',
         canActivate: [proteger],
         loadComponent: () => import('./app/features/producao/tanque').then((m) => m.Tanque),

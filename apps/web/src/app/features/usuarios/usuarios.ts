@@ -1,6 +1,7 @@
 import { Component, ElementRef, inject, resource, signal, viewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { api, mensagem, type Perfil, perfisNomes, Sessao, type Usuario } from '../../core/sessao';
 import type { Lista } from '../rebanho/animal';
@@ -10,7 +11,7 @@ interface Conta extends Usuario {
   versao: number;
   ativo: boolean;
 }
-@Component({ imports: [ReactiveFormsModule, Icon], templateUrl: './usuarios.html' })
+@Component({ imports: [ReactiveFormsModule, Icon, RouterLink], templateUrl: './usuarios.html' })
 export class Usuarios {
   private readonly http = inject(HttpClient);
   private readonly sessao = inject(Sessao);

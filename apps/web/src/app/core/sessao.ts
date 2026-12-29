@@ -25,6 +25,9 @@ export class Sessao {
   private readonly router = inject(Router);
   readonly usuario = signal<Usuario | null>(null);
   readonly aviso = signal('');
+  readonly versao = signal('');
+  /** A API foi atualizada enquanto esta tela estava aberta. */
+  readonly desatualizada = signal(false);
   token = '';
   private relogio?: ReturnType<typeof setTimeout>;
   agendar(instante: string | null) {
@@ -34,6 +37,11 @@ export class Sessao {
       () => this.expirar(),
       Math.max(0, new Date(instante).getTime() - Date.now()),
     );
+  }
+  conferirVersao(versao: string | null) {
+    if (!versao) return;
+    if (!this.versao()) this.versao.set(versao);
+    else if (this.versao() !== versao) this.desatualizada.set(true);
   }
   limpar() {
     clearTimeout(this.relogio);
@@ -96,7 +104,9 @@ export const interceptor: HttpInterceptorFn = (req, next) => {
   }
   return next(req).pipe(
     tap((event) => {
-      if ('headers' in event) sessao.agendar(event.headers.get('X-Sessao-Expira'));
+      if (!('headers' in event)) return;
+      sessao.agendar(event.headers.get('X-Sessao-Expira'));
+      sessao.conferirVersao(event.headers.get('X-Versao'));
     }),
     catchError((e) => {
       if (e.status === 401 && sessao.usuario() && !req.url.endsWith('/login')) sessao.expirar();

@@ -6,6 +6,10 @@
     </div>
     <button class="primary" (click)="abrir(null)"><ui-icon name="plus" /> Criar acesso</button>
   </div>
+  <nav class="abas" aria-label="Seções da administração">
+    <a routerLink="/usuarios" aria-current="page">Contas</a>
+    <a routerLink="/auditoria">Auditoria</a>
+  </nav>
   @if(aviso()){
   <p class="aviso" role="status">{{aviso()}}</p>
   } @if(lista.error()){

@@ -13,6 +13,7 @@
       >@if(u.perfil==='ADMIN'){<a routerLink="/importacao" routerLinkActive="selecionada">Importar</a
       ><a routerLink="/usuarios" routerLinkActive="selecionada">Usuários</a>}
     </nav>
+    <button class="header-action" (click)="abrirAjuda()"><ui-icon name="help" /> Ajuda</button>
     <button class="header-action" [disabled]="saindo()" (click)="sair()">
       <ui-icon name="exit" /> Sair
     </button>
@@ -23,8 +24,16 @@
 </header>
 @if(erro()){
 <p role="alert" class="alerta">{{erro()}}</p>
+} @if(sessao.desatualizada()){
+<p role="status" class="aviso">
+  Uma versão nova foi instalada. Termine o que está digitando e recarregue.
+  <button class="text-btn" (click)="recarregar()">Recarregar</button>
+</p>
 }
 <router-outlet />
+@if(sessao.usuario()&&sessao.versao()){
+<footer class="versao">Caderno Rural · versão {{sessao.versao()}}</footer>
+}
 <dialog #ajuda aria-labelledby="titulo-ajuda">
   <div class="dialog-top">
     <span class="mini-icon"><ui-icon name="help" /></span
@@ -32,6 +41,22 @@
       <ui-icon name="close" />
     </button>
   </div>
+  @if(sessao.usuario()){
+  <h2 id="titulo-ajuda">Como corrigir um registro</h2>
+  <p>Não lance de novo por cima do erro. Leve a um administrador:</p>
+  <ul>
+    <li>o brinco do animal ou o código do lote;</li>
+    <li>a data do registro;</li>
+    <li>o que está errado e qual é o valor certo;</li>
+    <li>como você descobriu o erro.</li>
+  </ul>
+  <p>
+    O administrador usa Corrigir, Estornar ou Cancelar e informa o motivo. O valor antigo continua no
+    histórico.
+  </p>
+  <h3>A conexão caiu durante o envio?</h3>
+  <p>Confira se o registro já aparece na lista antes de enviar de novo.</p>
+  }@else{
   <h2 id="titulo-ajuda">Ajuda de acesso</h2>
   <p>
     Use o e-mail que o administrador da fazenda cadastrou para você. Sua senha diferencia letras
@@ -39,5 +64,6 @@
   </p>
   <h3>Precisa de uma conta?</h3>
   <p>Peça ao administrador da fazenda um acesso individual com o perfil adequado à sua função.</p>
+  }
   <button class="primary" (click)="ajuda.close()">Entendi</button>
 </dialog>

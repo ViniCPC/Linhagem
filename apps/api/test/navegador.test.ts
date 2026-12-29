@@ -6,7 +6,6 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer, type AddressInfo } from 'node:net';
 import { desc, eq } from 'drizzle-orm';
-import type { Express } from 'express';
 import { chromium, type Browser } from 'playwright';
 import type { criarApp } from '../src/app';
 import type { prepararBase } from './base';
@@ -44,26 +43,8 @@ before(async () => {
     senhaHash: await senhaHash(senha),
   });
   app = await criarApp();
-  const pasta = resolve('dist/web/browser');
-  app.useStaticAssets(pasta);
-  const servidor: Express = app.getHttpAdapter().getInstance();
-  servidor.get(
-    [
-      '/entrar',
-      '/rebanho',
-      '/usuarios',
-      '/painel',
-      '/relatorios/:tipo',
-      '/tanque',
-      '/importacao',
-      '/importacao/:id',
-      '/estoque',
-      '/estoque/lotes/:id',
-    ],
-    (_req, res) => {
-      res.sendFile(resolve(pasta, 'index.html'));
-    },
-  );
+  const { publicarInterface } = await import('../src/plataforma/interface.js');
+  publicarInterface(app);
   await app.listen(porta, '127.0.0.1');
   browser = await chromium.launch(
     process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {},
@@ -817,6 +798,104 @@ test('relatórios | painel até a lista e o CSV, anexo com nova tentativa e perf
     await leitor.ctx.close();
   }
   assert.deepEqual(erros, []);
+});
+test('piloto | operador registra e vê como pedir correção; administrador confere a auditoria', async () => {
+  const { animais } = await import('../src/plataforma/schema.js');
+  const [{ id: animalId }] = await base.banco.db
+    .insert(animais)
+    .values({ brinco: '0808', nome: 'Piloto', sexo: 'F' })
+    .returning();
+  const erros: string[] = [];
+  const abrir = async (conta: string, opcoes: Parameters<Browser['newContext']>[0]) => {
+    const ctx = await browser.newContext({ locale: 'pt-BR', ...opcoes });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(8000);
+    page.on('pageerror', (e) => erros.push(e.message));
+    await page.goto(endereco);
+    await page.getByLabel('E-mail', { exact: true }).fill(conta);
+    await page.getByLabel('Senha', { exact: true }).fill(senha);
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.waitForURL('**/rebanho');
+    return { ctx, page };
+  };
+  const campo = await abrir('campo@example.test', {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    const { page } = campo;
+    await page.getByLabel('Brinco ou nome do animal').fill('0808');
+    await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+    await page.getByRole('button', { name: 'Abrir ficha 0808' }).click();
+    await page.getByRole('button', { name: 'Saúde', exact: true }).click();
+    await page.getByRole('button', { name: 'Nova ocorrência' }).click();
+    await page.getByLabel('Descrição').fill('Observação fictícia do piloto');
+    await page.getByLabel('Quem observou').fill('Tratador fictício');
+    await page.getByRole('button', { name: 'Salvar ocorrência' }).click();
+    await page.getByText('Observação fictícia do piloto').waitFor();
+    await page.getByRole('button', { name: 'Fechar ficha' }).click();
+    await page.getByRole('button', { name: 'Ajuda', exact: true }).click();
+    await page.getByRole('heading', { name: 'Como corrigir um registro' }).waitFor();
+    await page.screenshot({ path: resolve(evidencias, 'ajuda-celular.png') });
+    await page.getByRole('button', { name: 'Entendi' }).click();
+    await page.getByText(/Caderno Rural · versão \d+\.\d+\.\d+/).waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.equal(await page.getByRole('link', { name: 'Usuários' }).count(), 0);
+    await page.goto(endereco + '/auditoria');
+    await page.waitForURL('**/rebanho');
+    assert.equal((await campo.ctx.request.get(endereco + '/api/v1/auditoria')).status(), 403);
+    // Uma versão nova no servidor avisa quem ainda usa a tela antiga.
+    await page.route('**/api/v1/animais?*', async (rota) => {
+      const r = await rota.fetch();
+      await rota.fulfill({ response: r, headers: { ...r.headers(), 'x-versao': '99.0.0' } });
+    });
+    await page.getByLabel('Situação dos animais').selectOption('arquivados');
+    await page.getByText('Uma versão nova foi instalada.').waitFor();
+  } finally {
+    await campo.ctx.close();
+  }
+  await base.banco.pool.query(
+    `insert into auditoria (autor_id, entidade, entidade_id, acao, motivo, detalhes)
+     select id, 'animais', $1, 'CORRECAO', 'Conferência com o caderno',
+       '{"antes":{"nome":null,"versao":1},"depois":{"nome":"Piloto","versao":2}}'
+     from usuarios where email = $2`,
+    [animalId, email],
+  );
+  const { ctx, page } = await abrir(email, { viewport: { width: 1280, height: 900 } });
+  try {
+    // A primeira consulta falha e a tela permite repetir.
+    let falhar = true;
+    await page.route('**/api/v1/auditoria*', (rota) =>
+      falhar ? rota.abort('connectionreset') : rota.continue(),
+    );
+    await page.getByRole('link', { name: 'Usuários' }).click();
+    await page.getByRole('link', { name: 'Auditoria' }).click();
+    await page.getByRole('alert').getByText('Não foi possível conectar').waitFor();
+    falhar = false;
+    await page.getByRole('button', { name: 'Tentar novamente' }).click();
+    await page.getByRole('article').first().waitFor();
+    await page.getByLabel('Tipo de registro').selectOption('ocorrencias');
+    await page.getByLabel('Autor').selectOption({ label: 'Operador móvel' });
+    await page.getByRole('button', { name: 'Filtrar' }).click();
+    const evento = page.getByRole('article').filter({ hasText: 'Ocorrência de saúde · Cadastro' });
+    await evento.first().waitFor();
+    assert.match(await evento.first().innerText(), /Operador móvel/);
+    await page.goto(endereco + '/auditoria?entidade=animais&entidadeId=' + animalId);
+    await page.getByText('nome: vazio → Piloto').waitFor();
+    await page.getByText('Mostrando um único registro.').waitFor();
+    await page.screenshot({ path: resolve(evidencias, 'auditoria-computador.png'), fullPage: true });
+    await page.getByRole('link', { name: /^Abrir ficha/ }).click();
+    await page.getByRole('heading', { name: 'Brinco 0808' }).waitFor();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(endereco + '/auditoria');
+    await page.getByRole('article').first().waitFor();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: resolve(evidencias, 'auditoria-celular.png') });
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+  }
 });
 test('celular | consulta por brinco, permissão e sessão expirada', async () => {
   const ctx = await browser.newContext({

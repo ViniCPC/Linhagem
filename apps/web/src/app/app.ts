@@ -15,6 +15,9 @@ export class App {
   abrirAjuda() {
     this.ajuda().nativeElement.showModal();
   }
+  recarregar() {
+    location.reload();
+  }
   async sair() {
     this.saindo.set(true);
     this.erro.set('');
