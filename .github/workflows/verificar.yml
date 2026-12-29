@@ -6,6 +6,8 @@ jobs:
   verificar:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      PG_BIN: /usr/lib/postgresql/18/bin
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,6 +22,10 @@ jobs:
           umask 077
           node -e "require('fs').writeFileSync('.env','POSTGRES_PASSWORD='+require('crypto').randomBytes(32).toString('hex')+'\n')"
           npm run db:up
+      - name: Instalar as ferramentas do PostgreSQL 18
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-client-18
       - run: npm run db:migrate
       - run: npm test
       - run: npm run build
@@ -35,3 +41,28 @@ jobs:
       - name: Encerrar bancos de CI
         if: always() && hashFiles('.env') != ''
         run: docker compose --env-file .env -f infra/compose.yaml down -v
+  piloto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_FILE: infra/piloto/compose.yaml
+      COMPOSE_ENV_FILES: .env.piloto
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar segredos descartáveis e pasta de cópias
+        run: |
+          umask 077
+          sed -e 's|rebanho.example|localhost|' -e 's|^TLS=.*|TLS=tls internal|' \
+            -e "s|^BANCO_SENHA_DONO=.*|BANCO_SENHA_DONO=$(openssl rand -hex 32)|" \
+            -e "s|^BANCO_SENHA_APP=.*|BANCO_SENHA_APP=$(openssl rand -hex 32)|" \
+            -e "s|^COPIAS_DIR=.*|COPIAS_DIR=$RUNNER_TEMP/copias|" infra/piloto/exemplo.env > .env.piloto
+          sudo install -d -o 1000 -g 1000 -m 700 "$RUNNER_TEMP/copias"
+      - run: docker compose --profile operacao build
+      - run: docker compose run --rm operacao dist/api/src/cli/migrar.js
+      - run: docker compose up -d --wait
+      - run: curl --fail --insecure --retry 5 --retry-all-errors https://localhost/api/v1/saude
+      - run: docker compose run --rm operacao dist/api/src/cli/copia.js fazer
+      - run: docker compose run --rm operacao dist/api/src/cli/copia.js conferir
+      - name: Encerrar o piloto de CI
+        if: always() && hashFiles('.env.piloto') != ''
+        run: docker compose --profile operacao down -v

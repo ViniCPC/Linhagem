@@ -1,0 +1,86 @@
+name: rebanho-piloto
+x-restrito: &restrito
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+services:
+  banco:
+    image: postgres:18.1
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rebanho
+      POSTGRES_DB: rebanho
+      POSTGRES_PASSWORD: ${BANCO_SENHA_DONO:?Defina BANCO_SENHA_DONO}
+      APP_SENHA: ${BANCO_SENHA_APP:?Defina BANCO_SENHA_APP}
+    volumes:
+      - banco:/var/lib/postgresql
+      - ./papeis.sh:/docker-entrypoint-initdb.d/10-papeis.sh:ro
+    networks: [interna]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U rebanho -d rebanho']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  app:
+    <<: *restrito
+    image: caderno-rural:${VERSAO:?Defina VERSAO}
+    build: { context: ../.., dockerfile: infra/piloto/Dockerfile, target: app }
+    restart: unless-stopped
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:?Defina APP_ORIGIN}
+      DATABASE_URL: postgresql://rebanho_app:${BANCO_SENHA_APP}@banco:5432/rebanho
+      ARQUIVOS_DIR: /dados/arquivos
+      HOST: 0.0.0.0
+      PROXIES: 1
+    volumes: [arquivos:/dados/arquivos]
+    networks: [interna]
+    depends_on: { banco: { condition: service_healthy } }
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/v1/saude').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+  proxy:
+    image: caddy:2.10
+    restart: unless-stopped
+    environment:
+      SITE: ${SITE:?Defina SITE}
+      TLS: ${TLS:-}
+    ports: ['${PORTA_HTTP:-80}:80', '${PORTA_HTTPS:-443}:443']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificados:/data
+    networks: [interna, publica]
+    depends_on: { app: { condition: service_healthy } }
+  # Só roda quando chamado: docker compose run --rm operacao <comando>
+  operacao:
+    <<: *restrito
+    profiles: [operacao]
+    image: caderno-rural-operacao:${VERSAO}
+    build: { context: ../.., dockerfile: infra/piloto/Dockerfile, target: operacao }
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN}
+      DATABASE_URL: postgresql://rebanho:${BANCO_SENHA_DONO}@banco:5432/rebanho
+      BANCO_APP_USUARIO: rebanho_app
+      ARQUIVOS_DIR: /dados/arquivos
+      COPIAS_DIR: /copias
+      COPIAS_MANTER: ${COPIAS_MANTER:-14}
+    volumes:
+      - arquivos:/dados/arquivos
+      - ${COPIAS_DIR:?Defina COPIAS_DIR}:/copias
+    networks: [interna]
+    depends_on: { banco: { condition: service_healthy } }
+networks:
+  # Sem saída para a internet e sem porta publicada.
+  interna: { internal: true }
+  publica: {}
+volumes:
+  banco: {}
+  arquivos: {}
+  certificados: {}

@@ -1,6 +1,8 @@
 # Caderno Rural · Rebanho Holandês
 
-Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. A Sprint 5 entrega o catálogo de touros, os fornecedores e o estoque de doses por lote, com extrato e estorno. A Sprint 6 entrega inseminações com baixa de dose, resultados, partos e o histórico por data do fato. A Sprint 7 entrega documentos privados, painel, relatórios e exportação em CSV. O banco começa vazio.
+Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. A Sprint 5 entrega o catálogo de touros, os fornecedores e o estoque de doses por lote, com extrato e estorno. A Sprint 6 entrega inseminações com baixa de dose, resultados, partos e o histórico por data do fato. A Sprint 7 entrega documentos privados, painel, relatórios e exportação em CSV. A Sprint 8 entrega a consulta da auditoria, cópias com restauração conferida, a publicação para o piloto e o roteiro de validação. O banco começa vazio.
+
+**A validação de campo está em aberto.** O piloto só foi simulado com dados fictícios. Não use esta versão no dia a dia antes da conciliação com a equipe e da decisão registrada no [roteiro do piloto](docs/piloto/roteiro-do-piloto.md).
 
 ## Executar a partir de uma cópia limpa
 
@@ -43,6 +45,7 @@ Os brincos começam em 0501 e o 0047 fica livre para a demonstração. O comando
 - `apps/api/src/plataforma` contém a configuração, a conexão Drizzle e o esquema PostgreSQL. O SQL e os metadados para as próximas migrações ficam em `apps/api/drizzle`. Após alterar o esquema, gere uma migração com `npm run db:generate` e revise o SQL.
 - `apps/web/src/app` contém as rotas Angular, o cliente HTTP de sessão, os formulários reativos e as telas. A fotografia da entrada é ilustrativa e foi gerada para o projeto.
 - `infra/compose.yaml` sobe as duas instâncias com volumes e verificação de saúde.
+- `infra/piloto` contém as imagens, a rede privada e o HTTPS do piloto. As instruções estão em [operação do piloto](docs/piloto/operacao.md).
 
 ## Contrato HTTP
 
@@ -254,11 +257,68 @@ Filtros de cada relatório. Um filtro de outro tipo é recusado.
 
 Os anexos ficam em `.local/arquivos` ou na pasta indicada em `ARQUIVOS_DIR`. Se o projeto estiver em uma pasta sincronizada, como o OneDrive, aponte `ARQUIVOS_DIR` para fora dela. Sem isso, os documentos vão para a nuvem. As definições dos totais estão em [documentos e relatórios](docs/decisoes/documentos-e-relatorios.md).
 
+## Auditoria, cópias e publicação
+
+| Método | Rota       | Resultado                                                                                   |
+| ------ | ---------- | ------------------------------------------------------------------------------------------- |
+| GET    | /auditoria | ADMIN consulta por entidade, entidadeId, acao, autorId, de, ate e ordenar=recentes\|antigas |
+
+```http
+GET /api/v1/auditoria?entidade=animais&acao=CORRECAO&de=2026-12-01&ate=2026-12-28
+```
+
+```json
+{
+  "itens": [
+    {
+      "id": "0c8f2f7e-4d0c-4c0b-8a86-0d9d1f7a4b11",
+      "instante": "2026-12-28T14:05:12.000Z",
+      "autorId": "5b0f7a52-0f7e-4a55-9a4f-0a8b8f3f5a10",
+      "autor": "Administração",
+      "entidade": "animais",
+      "entidadeId": "33c5f255-9024-4088-a4e6-c0f438888f1d",
+      "acao": "CORRECAO",
+      "motivo": "Conferência com o caderno",
+      "detalhes": { "antes": { "nome": null }, "depois": { "nome": "Mimosa" } }
+    }
+  ],
+  "total": 1,
+  "pagina": 1,
+  "limite": 25
+}
+```
+
+OPERADOR e CONSULTA recebem 403. Uma data final anterior à inicial retorna 400 com `INTERVALO_INVALIDO`. A tela fica em **Usuários → Auditoria**.
+
+| Comando                                    | O que faz                                                             |
+| ------------------------------------------ | --------------------------------------------------------------------- |
+| `npm run copia:fazer`                      | Copia banco e anexos do mesmo instante e relê o resultado             |
+| `npm run copia:verificar -- 26`            | Falha se a última cópia estiver danificada ou tiver mais de 26 horas  |
+| `npm run copia:restaurar -- PASTA`         | Restaura em banco e pasta vazios e compara com a cópia                |
+| `npm run copia:conferir`                   | Procura saldo diferente do extrato e documentos ausentes ou alterados |
+| `npm run publicacao:verificar -- ENDEREÇO` | Testa HTTPS, entrada, painel, saída e sessão encerrada                |
+
+Compile antes com `npm run build`. As cópias usam `pg_dump` e `pg_restore` da versão 18, achados no PATH, em `PG_BIN` ou na pasta padrão do Windows. Elas ficam em `.local/copias` ou em `COPIAS_DIR` e trazem dados pessoais. Se o projeto estiver em uma pasta sincronizada, aponte `COPIAS_DIR` para fora dela.
+
+As decisões e o resultado do ensaio estão em [piloto e recuperação](docs/decisoes/piloto-e-recuperacao.md).
+
 ## Sessões e operação
 
 As senhas usam Argon2id. O servidor guarda o resumo do identificador aleatório da sessão. O prazo é de 30 minutos sem requisições autenticadas e de 8 horas desde a entrada. Alterações de perfil, bloqueio e logout invalidam a sessão no servidor. O limite de entrada usa janelas de 15 minutos, com 10 tentativas por conta e 40 por IP da conexão. Ajuste esses valores após observar o uso na fazenda. A aplicação grava autor, instante, entidade, ação e motivo. A tela lembra o e-mail somente quando solicitado.
 
-Para servir em produção, publique o conteúdo de `dist/web/browser` e encaminhe `/api` à API pela mesma origem HTTPS. Direcione as rotas de navegação ao `index.html`. Configure `NODE_ENV=production`, `APP_ORIGIN` e `ARQUIVOS_DIR` antes de iniciar `node dist/api/src/main.js`. O cookie de produção usa `Secure`, `HttpOnly`, `SameSite=Lax` e o prefixo `__Host-`. Neste arranjo com proxy o limite por IP pode ser compartilhado, pois considera o endereço da conexão à API.
+Em produção, `node dist/api/src/main.js` entrega a API e as telas de `dist/web/browser` pela mesma origem. Coloque um servidor de passagem com HTTPS à frente. O cookie usa `Secure`, `HttpOnly`, `SameSite=Lax` e o prefixo `__Host-`.
+
+| Variável            | Uso em produção                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `NODE_ENV`          | `production`                                                                           |
+| `APP_ORIGIN`        | Endereço publicado, com `https`. Obrigatório                                           |
+| `ARQUIVOS_DIR`      | Pasta privada dos anexos. Obrigatória                                                  |
+| `COPIAS_DIR`        | Pasta das cópias. Obrigatória para copiar e migrar                                     |
+| `PROXIES`           | Servidores de passagem confiáveis. Com um, use `1` para limitar a entrada por aparelho |
+| `HOST` e `PORT`     | Endereço de escuta. O padrão é `127.0.0.1:3000`                                        |
+| `BANCO_APP_USUARIO` | Papel do banco que recebe o acesso mínimo ao migrar e restaurar                        |
+
+A API recusa iniciar se faltar uma migração. A migração em produção exige uma cópia íntegra de até uma hora.
 
 ## Verificação
 
@@ -277,4 +337,6 @@ A suíte do rebanho cobre zeros à esquerda, duplicação, edição simultânea,
 
 A suíte de documentos envia arquivos disfarçados, grandes, interrompidos e repetidos. A suíte de relatórios compara o painel, a tela e o CSV com contas feitas à mão.
 
-A próxima sprint do manual cobre o piloto e a recuperação de cópias. As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.
+A suíte de operação copia durante lançamentos, restaura em outro banco, danifica cópias de propósito e usa a API com o papel mínimo. Ela precisa do `pg_dump` 18 e avisa quando não o encontra. A suíte de publicação faz parte de `npm run test:navegador` e inicia o pacote compilado em modo de produção. O trabalho `piloto` do workflow constrói e inicia as imagens.
+
+As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.
