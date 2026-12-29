@@ -15,7 +15,8 @@
   <p role="alert" class="alerta">{{erroFicha()}}</p>
   } @if(resumoLactacao.hasValue()){ @let r=resumoLactacao.value();
   <p class="resumo-lactacao">
-    Em lactação hoje: <strong>{{r.documentadas}}</strong> com período documentado ·
+    Em lactação hoje: <strong>{{r.documentadas}}</strong> {{r.documentadas===1?'fêmea':'fêmeas'}} com
+    período documentado · @if(r.semSexo){<strong>{{r.semSexo}}</strong> sem sexo informado · }
     <strong>{{r.pendentes}}</strong> a confirmar
   </p>
   }

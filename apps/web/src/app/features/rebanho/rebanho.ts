@@ -85,7 +85,9 @@ export class Rebanho {
   readonly resumoLactacao = resource({
     loader: () =>
       firstValueFrom(
-        this.http.get<{ documentadas: number; pendentes: number }>(api + '/lactacoes/resumo'),
+        this.http.get<{ documentadas: number; semSexo: number; pendentes: number }>(
+          api + '/lactacoes/resumo',
+        ),
       ),
   });
   readonly lista = resource({

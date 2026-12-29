@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from '@jest/globals';
 import { sql } from 'drizzle-orm';
 import { totaisDeLeite } from '../../src/modulos/producao/medicoes.service';
-import { incluiDia } from '../../src/modulos/rebanho/lancamentos';
+import { incluiDia, periodoIncluiData } from '../../src/modulos/rebanho/lancamentos';
 import { prepararBase } from '../base';
 
 // Exercita somente as expressões SQL usadas pelo domínio, sem servidor HTTP nem tabelas de negócio.
@@ -23,6 +23,20 @@ test('S4-01 P0 | primeiro dia inclusive e fim exclusivo', async () => {
     })
     .from(sql`(values(1)) as exemplo(n)`);
   expect(linha).toEqual({ inicio: true, ultimo: true, fim: false });
+});
+test.each([
+  ['2026-01-01', '2026-01-10', '2025-12-31', false],
+  ['2026-01-01', '2026-01-10', '2026-01-01', true],
+  ['2026-01-01', '2026-01-10', '2026-01-09', true],
+  ['2026-01-01', '2026-01-10', '2026-01-10', false],
+  ['2026-01-01', null, '2026-12-29', true],
+  ['2026-10-01', '2026-12-30', '2026-12-29', true],
+])('período de %s a %s inclui %s: %s, no código e na consulta', async (inicio, fim, dia, esperado) => {
+  expect(periodoIncluiData(inicio, fim, dia)).toBe(esperado);
+  const [linha] = await base.banco.db
+    .select({ inclui: incluiDia(sql`${inicio}::date`, sql`${fim}::date`, dia) })
+    .from(sql`(values(1)) as exemplo(n)`);
+  expect(linha.inclui).toBe(esperado);
 });
 const somar = async (valores: string[]) => {
   const [r] = await base.banco.db.select(totaisDeLeite(sql`litros`)).from(

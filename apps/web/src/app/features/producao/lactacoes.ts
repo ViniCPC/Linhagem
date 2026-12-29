@@ -58,8 +58,10 @@ export class Lactacoes {
   descrever(p: { inicio: string; fim: string | null }) {
     return `Início ${this.dia(p.inicio)} · ` + (p.fim ? `Fim ${this.dia(p.fim)}` : 'Em aberto');
   }
-  emAberto(c: Consulta) {
-    return c.itens.some((p) => !p.fim);
+  /** O fim já está fora do período. Quem termina amanhã ainda está em lactação hoje. */
+  incluiHoje(c: Consulta) {
+    const dia = hoje();
+    return c.itens.some((p) => p.inicio <= dia && (!p.fim || p.fim > dia));
   }
   iniciar(modo: Modo | null, alvo: Periodo | null = null) {
     this.erro.set('');

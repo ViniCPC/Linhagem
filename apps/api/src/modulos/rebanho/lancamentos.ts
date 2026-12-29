@@ -14,7 +14,12 @@ import {
 } from '../../plataforma/schema';
 import { dataNaFazenda } from '../../plataforma/tempo';
 
-/** O último dia informado já está fora do período. */
+/**
+ * Regra única para saber se um período inclui um dia. O fim já está fora do período.
+ * Um período com fim amanhã inclui hoje. `incluiDia` é a mesma regra para as consultas.
+ */
+export const periodoIncluiData = (inicio: string, fim: string | null, dia: string) =>
+  inicio <= dia && (fim === null || fim > dia);
 export function incluiDia(inicio: SQLWrapper, fim: SQLWrapper, dia: string) {
   return sql<boolean>`${inicio} <= ${dia} and (${fim} is null or ${fim} > ${dia})`;
 }

@@ -125,7 +125,7 @@ Um vínculo que forme ciclo retorna 409 com o código `CICLO_GENEALOGICO`. Sexo 
 | PATCH     | /lactacoes/:id                           | Envia versao, motivo e inicio ou fim. OPERADOR fecha um período aberto. ADMIN também corrige e reabre |
 | POST      | /animais/:id/lactacao-pendente           | Marca a ficha para revisão com data e fonte, sem início                                               |
 | POST      | /animais/:id/lactacao-pendente/descartar | ADMIN descarta a pendência com motivo                                                                 |
-| GET       | /lactacoes/resumo                        | Animais ativos com período documentado hoje e, à parte, pendentes                                     |
+| GET       | /lactacoes/resumo                        | Fêmeas ativas com período que inclui hoje e, à parte, fichas sem sexo e pendentes                     |
 | GET, POST | /animais/:id/producoes                   | Consulta com de e ate ou lança data, litros e origem                                                  |
 | PATCH     | /producoes/:id                           | ADMIN corrige litros ou data com versao e motivo                                                      |
 | GET, POST | /tanque                                  | Total coletivo por data, com o mesmo formato                                                          |

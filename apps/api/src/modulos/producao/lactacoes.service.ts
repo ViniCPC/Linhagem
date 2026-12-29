@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { and, count, desc, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Banco, violou, type Transacao } from '../../plataforma/banco';
 import { falha, type Pedido } from '../../plataforma/http';
-import { animais, lactacoes, lactacoesPendentes } from '../../plataforma/schema';
+import { lactacoes, lactacoesPendentes } from '../../plataforma/schema';
 import { dataNaFazenda, somarDias } from '../../plataforma/tempo';
 import { auditar, correcoes } from '../auditoria/auditoria';
 import { confirmarEscrita } from '../identidade/usuarios.service';
 import { AnimaisService } from '../rebanho/animais.service';
-import { comPendencia, emLactacao } from '../rebanho/lancamentos';
+import { incluiDia, periodoIncluiData } from '../rebanho/lancamentos';
 import { AbrirLactacao, CorrigirLactacao, DescartarPendencia, InformarPendencia } from './dto';
 
 const sobreposto = () =>
@@ -25,6 +25,8 @@ function conferirIntervalo(inicio: string, fim: string | null) {
   if (fim > somarDias(dataNaFazenda(), 1))
     throw falha(400, 'DATA_FUTURA', 'O fim não pode estar no futuro.', 'fim');
 }
+const incluiHoje = (p: { inicio: string; fim: string | null }) =>
+  periodoIncluiData(p.inicio, p.fim, dataNaFazenda());
 const pendenciaDe = (id: string) =>
   and(eq(lactacoesPendentes.animalId, id), isNull(lactacoesPendentes.resolvidaEm));
 
@@ -57,21 +59,8 @@ export class LactacoesService {
       { isolationLevel: 'repeatable read', accessMode: 'read only' },
     );
   }
-  /** Conta animais ativos. As pendências ficam separadas dos períodos documentados. */
   resumo() {
-    return this.banco.db.transaction(
-      async (tx) => {
-        const contar = async (filtro: SQL) => {
-          const [{ total }] = await tx
-            .select({ total: count() })
-            .from(animais)
-            .where(and(eq(animais.origem, 'REBANHO'), eq(animais.arquivado, false), filtro));
-          return total;
-        };
-        return { documentadas: await contar(emLactacao()), pendentes: await contar(comPendencia) };
-      },
-      { isolationLevel: 'repeatable read', accessMode: 'read only' },
-    );
+    return this.animais.resumoLactacao();
   }
   abrir(animalId: string, dto: AbrirLactacao, req: Pedido) {
     const { inicio, fim = null } = dto;
@@ -88,7 +77,7 @@ export class LactacoesService {
       await auditar(tx, req.ator.id, 'lactacoes', nova.id, 'CADASTRO', 'Período informado', {
         depois: nova,
       });
-      if (fim === null) await this.resolver(tx, animalId, req, 'Período aberto com início conhecido');
+      if (incluiHoje(nova)) await this.resolver(tx, animalId, req, 'Período com início conhecido');
       return nova;
     });
   }
@@ -119,7 +108,7 @@ export class LactacoesService {
           antes: atual,
           depois: nova,
         });
-        if (fim === null) await this.resolver(tx, atual.animalId, req, dto.motivo);
+        if (incluiHoje(nova)) await this.resolver(tx, atual.animalId, req, dto.motivo);
         return nova;
       })
       .catch((erro: unknown) => {
@@ -130,12 +119,21 @@ export class LactacoesService {
     return this.banco.db.transaction(async (tx) => {
       await confirmarEscrita(tx, req, ['ADMIN', 'OPERADOR']);
       await this.animais.conferirRegistro(tx, animalId, dto.data, { femea: true });
-      const [aberta] = await tx
+      const [atual] = await tx
         .select({ id: lactacoes.id })
         .from(lactacoes)
-        .where(and(eq(lactacoes.animalId, animalId), isNull(lactacoes.fim)));
-      if (aberta)
-        throw falha(409, 'LACTACAO_ABERTA', 'Este animal já tem uma lactação em aberto documentada.');
+        .where(
+          and(
+            eq(lactacoes.animalId, animalId),
+            incluiDia(lactacoes.inicio, lactacoes.fim, dataNaFazenda()),
+          ),
+        );
+      if (atual)
+        throw falha(
+          409,
+          'LACTACAO_ABERTA',
+          'Este animal já tem uma lactação documentada que inclui hoje.',
+        );
       const [nova] = await tx
         .insert(lactacoesPendentes)
         .values({ animalId, informadaEm: dto.data, fonte: dto.fonte })

@@ -8,6 +8,7 @@ import { auditar } from '../auditoria/auditoria';
 import { Pagina } from '../identidade/dto';
 import { confirmarEscrita } from '../identidade/usuarios.service';
 import { resolverPeriodo } from '../producao/medicoes.service';
+import { indicadoresLactacao } from '../rebanho/animais.service';
 import { escreverCsv, type Linha } from './csv';
 import { relatorios, type Coluna, type Relatorio, type TipoRelatorio } from './definicoes';
 import type { FiltroPainel } from './dto';
@@ -97,11 +98,8 @@ export class RelatoriosService {
     const dias = (Date.parse(ate) - Date.parse(de)) / 86400000 + 1;
     const consultas = {
       ativos: { tipo: 'rebanho', filtros: { situacao: 'ativos' } },
-      lactacao: {
-        tipo: 'rebanho',
-        filtros: { situacao: 'ativos', lactacao: 'DOCUMENTADA', sexo: 'F' },
-      },
-      pendentes: { tipo: 'rebanho', filtros: { situacao: 'ativos', lactacao: 'PENDENTE' } },
+      lactacao: { tipo: 'rebanho', filtros: indicadoresLactacao.documentadas },
+      pendentes: { tipo: 'rebanho', filtros: indicadoresLactacao.pendentes },
       individual: { tipo: 'leite', filtros: { visao: 'LANCAMENTOS', de, ate } },
       tanque: { tipo: 'leite', filtros: { visao: 'TANQUE', de, ate } },
       estoque: { tipo: 'estoque', filtros: {} },

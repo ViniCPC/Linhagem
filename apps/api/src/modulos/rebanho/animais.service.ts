@@ -35,6 +35,15 @@ export function filtroAnimais(q: Busca) {
     q.sexo === 'DESCONHECIDO' ? isNull(animais.sexo) : q.sexo ? eq(animais.sexo, q.sexo) : undefined,
   );
 }
+/**
+ * Definição dos indicadores de lactação. O painel e o resumo do rebanho partem daqui.
+ * "Em lactação" conta fêmeas. Fichas sem sexo informado aparecem à parte, para revisão.
+ */
+export const indicadoresLactacao = {
+  documentadas: { situacao: 'ativos', lactacao: 'DOCUMENTADA', sexo: 'F' },
+  semSexo: { situacao: 'ativos', lactacao: 'DOCUMENTADA', sexo: 'DESCONHECIDO' },
+  pendentes: { situacao: 'ativos', lactacao: 'PENDENTE' },
+} as const satisfies Record<string, Partial<Busca>>;
 @Injectable()
 export class AnimaisService {
   constructor(private readonly banco: Banco) {}
@@ -51,6 +60,24 @@ export class AnimaisService {
           .offset((q.pagina - 1) * q.limite);
         const [{ total }] = await tx.select({ total: count() }).from(animais).where(filtro);
         return { itens, total, pagina: q.pagina, limite: q.limite };
+      },
+      { isolationLevel: 'repeatable read', accessMode: 'read only' },
+    );
+  }
+  /** Conta animais ativos. As pendências ficam separadas dos períodos documentados. */
+  resumoLactacao() {
+    return this.banco.db.transaction(
+      async (tx) => {
+        const contar = async (filtros: Partial<Busca>) => {
+          const filtro = filtroAnimais(Object.assign(new Busca(), filtros));
+          const [{ total }] = await tx.select({ total: count() }).from(animais).where(filtro);
+          return total;
+        };
+        return {
+          documentadas: await contar(indicadoresLactacao.documentadas),
+          semSexo: await contar(indicadoresLactacao.semSexo),
+          pendentes: await contar(indicadoresLactacao.pendentes),
+        };
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' },
     );

@@ -151,6 +151,30 @@ test('períodos adjacentes valem e sobreposições falham', async () => {
     api.base.banco.db.insert(lactacoes).values({ animalId: outra.id, inicio: '2026-06-01' }),
   );
 });
+test('período que termina amanhã inclui hoje e resolve a pendência', async () => {
+  const amanha = somarDias(hoje, 1);
+  const aviso = { data: hoje, fonte: 'Contagem informada' };
+  const contar = async () => (await ler('/lactacoes/resumo')).pendentes;
+  const pendente = async (id: string) => (await ler(`/animais/${id}/lactacoes`)).pendente;
+  const antes = await contar();
+  // Abrir um período que inclui hoje responde à dúvida, mesmo com fim conhecido.
+  const { id } = await vaca();
+  await api.enviar(`/animais/${id}/lactacao-pendente`, 'POST', aviso, 201);
+  const l = await abrir(id, { inicio: '2026-01-10', fim: hoje });
+  assert.ok(await pendente(id), 'hoje já está fora do período');
+  // Corrigir o fim para amanhã passa a incluir hoje.
+  const mudanca = { versao: 1, motivo: 'Fim conferido', fim: amanha };
+  await api.enviar('/lactacoes/' + l.id, 'PATCH', mudanca, 200);
+  assert.equal(await pendente(id), null);
+  const outra = await vaca();
+  await api.enviar(`/animais/${outra.id}/lactacao-pendente`, 'POST', aviso, 201);
+  await abrir(outra.id, { inicio: '2026-01-10', fim: amanha });
+  assert.equal(await pendente(outra.id), null);
+  // O mesmo critério impede marcar como pendente quem já está documentado hoje.
+  const recusa = await api.enviar(`/animais/${outra.id}/lactacao-pendente`, 'POST', aviso, 409);
+  assert.equal(recusa.codigo, 'LACTACAO_ABERTA');
+  assert.equal(await contar(), antes);
+});
 test('operador fecha o período aberto e somente ADMIN corrige', async () => {
   const { id } = await vaca();
   const l = await abrir(id, { inicio: '2026-01-10' });
@@ -168,15 +192,45 @@ test('operador fecha o período aberto e somente ADMIN corrige', async () => {
   const { itens } = await ler(`/animais/${id}/lactacoes`);
   assert.deepEqual([itens[1].inicio, itens[1].correcoes.length], ['2026-01-09', 2]);
 });
+test('o resumo e o painel contam as mesmas lactações, com e sem sexo informado', async () => {
+  const comparar = async () => {
+    const resumo = await ler('/lactacoes/resumo');
+    const { cartoes } = await ler('/painel');
+    const cartao = (codigo: string) => cartoes.find((c: { codigo: string }) => c.codigo === codigo);
+    const lactacao = cartao('EM_LACTACAO');
+    const semSexo = lactacao.cobertura.find((c: { campo: string }) => c.campo === 'lactacaoSemSexo');
+    assert.deepEqual(resumo, {
+      documentadas: lactacao.valor,
+      semSexo: semSexo.valor,
+      pendentes: cartao('LACTACAO_PENDENTE').valor,
+    });
+    return resumo;
+  };
+  const antes = await comparar();
+  const { id: femea } = await vaca();
+  const { id: semSexo } = await api.criar({ brinco: 'LAC-SEM-SEXO' });
+  for (const id of [femea, semSexo]) await abrir(id, { inicio: '2026-02-01' });
+  assert.deepEqual(await comparar(), {
+    ...antes,
+    documentadas: antes.documentadas + 1,
+    semSexo: antes.semSexo + 1,
+  });
+  // O animal arquivado sai dos dois.
+  await api.enviar(`/animais/${femea}/arquivar`, 'POST', { versao: 1, motivo: 'Teste' }, 200);
+  assert.deepEqual(await comparar(), { ...antes, semSexo: antes.semSexo + 1 });
+});
 test('lactação sem início conhecido fica pendente e é contada à parte', async () => {
   const antes = await ler('/lactacoes/resumo');
+  const trilha = () =>
+    api.base.banco.db.select().from(auditoria).where(eq(auditoria.entidade, 'lactacoes_pendentes'));
+  const anteriores = (await trilha()).length;
   const { id, brinco } = await vaca();
   const rota = `/animais/${id}/lactacao-pendente`;
   const aviso = { data: hoje, fonte: 'Contagem informada' };
   await api.enviar(rota, 'POST', aviso, 201, api.operador);
   await api.enviar(rota, 'POST', aviso, 409, api.operador);
   assert.deepEqual(await ler('/lactacoes/resumo'), {
-    documentadas: antes.documentadas,
+    ...antes,
     pendentes: antes.pendentes + 1,
   });
   const lista = await ler(`/lactacoes/resumo`).then(() => ler('/animais?lactacao=PENDENTE'));
@@ -192,8 +246,8 @@ test('lactação sem início conhecido fica pendente e é contada à parte', asy
   await abrir(id, { inicio: '2026-05-01' });
   assert.equal((await ler(`/animais/${id}/lactacoes`)).pendente, null);
   assert.deepEqual(await ler('/lactacoes/resumo'), {
+    ...antes,
     documentadas: antes.documentadas + 1,
-    pendentes: antes.pendentes,
   });
   assert.ok(
     (await ler('/animais?lactacao=DOCUMENTADA&limite=100')).itens.some(
@@ -207,11 +261,7 @@ test('lactação sem início conhecido fica pendente e é contada à parte', asy
   await api.enviar(r2 + '/descartar', 'POST', { motivo: 'Já seca' }, 403, api.operador);
   await api.enviar(r2 + '/descartar', 'POST', { motivo: 'Já seca' }, 200);
   await api.enviar(r2 + '/descartar', 'POST', { motivo: 'Já seca' }, 404);
-  const eventos = await api.base.banco.db
-    .select()
-    .from(auditoria)
-    .where(eq(auditoria.entidade, 'lactacoes_pendentes'));
-  assert.equal(eventos.length, 4);
+  assert.equal((await trilha()).length, anteriores + 4);
 });
 test('ficha arquivada e correções de cadastro respeitam os registros', async () => {
   const a = await vaca();

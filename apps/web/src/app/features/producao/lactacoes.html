@@ -64,7 +64,7 @@
 } @if(podeLancar()){
 <div class="acoes">
   <button class="secondary" (click)="iniciar('abrir')">Informar período</button>
-  @if(!c.pendente&&!emAberto(c)){<button class="secondary" (click)="iniciar('pendente')">
+  @if(!c.pendente&&!incluiHoje(c)){<button class="secondary" (click)="iniciar('pendente')">
     Início desconhecido</button
   >}
 </div>

@@ -31,7 +31,7 @@ Os totais do painel vêm do relatório para onde o cartão aponta. O endereço d
 
 O período inclui as duas datas e usa 30 dias quando não é informado. O dia é o da fazenda, em `America/Sao_Paulo`.
 
-Uma ficha sem sexo informado pode ter lactação registrada. O painel conta só fêmeas e mostra essas fichas em uma linha própria. O resumo na tela do rebanho, criado na Sprint 4, soma as duas.
+Uma ficha sem sexo informado pode ter lactação registrada. O painel conta só fêmeas e mostra essas fichas em uma linha própria. O resumo na tela do rebanho usa a mesma definição, `indicadoresLactacao`, e um teste compara os dois.
 
 Sem lançamentos, a soma é nula e a tela mostra "Sem medição". Um zero informado continua zero. Leite individual e tanque têm visões separadas e nenhum total cruza os dois.
 

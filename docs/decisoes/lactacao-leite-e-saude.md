@@ -6,7 +6,7 @@ O fim é exclusivo. Uma restrição de exclusão do PostgreSQL impede períodos 
 
 ## Lactação sem início conhecido
 
-A notícia de que o animal está em lactação fica em `lactacoes_pendentes`, com data e fonte, e nunca vira um período. A lista do rebanho mostra a quantidade pendente ao lado da documentada e permite filtrar as fichas a revisar. Abrir um período em aberto resolve a pendência. Um período antigo e encerrado não resolve.
+A notícia de que o animal está em lactação fica em `lactacoes_pendentes`, com data e fonte, e nunca vira um período. A lista do rebanho mostra a quantidade pendente ao lado da documentada e permite filtrar as fichas a revisar. Um período que inclui hoje resolve a pendência, mesmo com fim amanhã, porque o fim já está fora do período. Um período que terminou até hoje não resolve. O servidor usa a mesma regra para abrir, corrigir e marcar pendências.
 
 ## Leite individual e tanque
 
