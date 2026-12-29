@@ -1,0 +1,66 @@
+@if(opcoes.error()){
+<p class="alerta" role="alert">
+  {{mensagem(opcoes.error())}}
+  <button class="text-btn" (click)="opcoes.reload()">Tentar novamente</button>
+</p>
+}@else if(opcoes.hasValue()){ @let o=opcoes.value();
+<form class="stack lancamento" [formGroup]="form" (ngSubmit)="salvar()">
+  <h3>Registrar inseminação</h3>
+  <div class="abas" role="group" aria-label="Origem do registro">
+    <button type="button" [attr.aria-pressed]="!historico()" (click)="alternar(false)">Atual</button>
+    <button type="button" [attr.aria-pressed]="historico()" (click)="alternar(true)">Histórico</button>
+  </div>
+  <p>Matriz <strong>{{rotulo(matriz())}}</strong></p>
+  <label
+    >{{historico()?'Data, se conhecida':'Data da inseminação'}}<input
+      type="date"
+      formControlName="data"
+      [attr.max]="hoje()"
+  /></label>
+  @if(historico()){
+  <label
+    >Touro, se conhecido<select formControlName="touroId">
+      <option value="">Não informado</option>
+      @for(t of o.touros;track t.id){
+      <option [value]="t.id">{{rotulo(t)}} · {{t.codigo}}</option>
+      }
+    </select></label
+  >
+  <label
+    >Fonte do registro<input
+      formControlName="referencia"
+      maxlength="200"
+      placeholder="Ex. Caderno 3, março de 2019"
+  /></label>
+  <p class="nota">O registro histórico não baixa dose do estoque.</p>
+  }@else{
+  <label
+    >Lote da dose<select formControlName="loteId">
+      <option value="">Escolha</option>
+      @for(l of o.lotes;track l.id){
+      <option [value]="l.id">{{rotulo(l.touro)}} · {{l.codigo}} · {{doses(l.saldo)}}</option>
+      }
+    </select></label
+  >
+  @if(lote();as l){
+  <p class="nota" role="status">
+    Touro {{rotulo(l.touro)}}, {{l.localizacao}}. Uma dose sai do lote. Saldo após a baixa:
+    <strong>{{l.saldo-1}}</strong>
+  </p>
+  }@else if(!o.lotes.length){
+  <p class="nota">Nenhum lote tem doses. Registre a entrada no estoque antes.</p>
+  } } @if(erro()){
+  <p class="alerta" role="alert">{{erro()}}</p>
+  }
+  <div class="acoes">
+    <button class="primary" [disabled]="ocupado()">
+      {{ocupado()?'Gravando…':'Gravar inseminação'}}
+    </button>
+    <button type="button" class="secondary" [disabled]="ocupado()" (click)="cancelado.emit()">
+      Voltar
+    </button>
+  </div>
+</form>
+}@else{
+<p role="status">Carregando lotes…</p>
+}

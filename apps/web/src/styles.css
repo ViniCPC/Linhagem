@@ -474,7 +474,7 @@ dialog > p + .primary {
 }
 .toolbar select,
 .stack select,
-.stack input:not([type='checkbox']) {
+.stack input:not([type='checkbox'], [type='radio']) {
   border: 1px solid #c3cabc;
   background: #fffefa;
   color: var(--ink);
@@ -532,7 +532,7 @@ td small,
   display: grid;
   gap: 15px;
 }
-.stack label input:not([type='checkbox']),
+.stack label input:not([type='checkbox'], [type='radio']),
 .stack select {
   display: block;
   width: 100%;
@@ -564,7 +564,8 @@ td small,
 }
 .abas {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 0 4px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 18px;
 }
@@ -824,6 +825,9 @@ a.secondary {
 .arvore dd + dt {
   margin-top: 6px;
 }
+fieldset .check {
+  min-height: 40px;
+}
 fieldset {
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -851,6 +855,9 @@ app-filiacao > .secondary {
 .evento {
   border-top: 1px solid var(--line);
   padding: 13px 0;
+}
+.evento .text-btn:first-child {
+  padding-left: 0;
 }
 .evento strong {
   font-size: 0.9rem;
@@ -1016,6 +1023,9 @@ dialog p {
   }
   dialog {
     padding: 22px;
+  }
+  dialog .abas button {
+    padding-inline: 9px;
   }
   .so-largo {
     display: none;

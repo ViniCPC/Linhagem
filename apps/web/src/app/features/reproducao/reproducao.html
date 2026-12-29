@@ -1,0 +1,158 @@
+@let a=animal(); @if(aviso()){
+<p class="aviso" role="status">{{aviso()}}</p>
+} @if(aberto()?.acao==='inseminacao'){
+<app-inseminacao-form [matriz]="a" (gravado)="concluir($event)" (cancelado)="aberto.set(null)" />
+}@else if(aberto()?.acao==='parto'){
+<app-parto-form [mae]="a" (gravado)="concluir($event)" (cancelado)="aberto.set(null)" />
+}@else if(podeLancar()){
+<div class="acoes">
+  <button class="secondary" (click)="abrir('inseminacao')">Registrar inseminação</button>
+  <button class="secondary" (click)="abrir('parto')">Registrar parto</button>
+</div>
+}
+<h3>Inseminações</h3>
+@if(inseminacoes.error()){
+<p class="alerta" role="alert">
+  {{mensagem(inseminacoes.error())}}
+  <button class="text-btn" (click)="inseminacoes.reload()">Tentar novamente</button>
+</p>
+}@else if(inseminacoes.hasValue()){ @let c=inseminacoes.value(); @for(i of c.itens;track i.id){
+<article class="evento" [class.lacuna]="i.canceladaEm">
+  <strong
+    >{{i.data?dia(i.data):'Data desconhecida'}} ·
+    {{i.origem==='ATUAL'?'Atual':'Histórico'}}{{i.canceladaEm?' · Cancelada':''}}</strong
+  >
+  <p>
+    @if(i.touro;as t){Touro
+    <a class="elo" routerLink="/rebanho" [queryParams]="{ficha:t.animalId}">{{rotulo(t)}}</a>}@else{Touro
+    não informado} @if(i.lote;as l){ · Lote
+    <a class="elo" [routerLink]="['/estoque/lotes',l.id]">{{l.codigo}}</a>}
+  </p>
+  @if(i.referencia){<small>Fonte: {{i.referencia}}</small>} @for(r of i.resultados;track r.id){
+  <p>
+    <strong>{{nomes[r.resultado]}}</strong> em {{dia(r.data)}}{{r.observacao?'. '+r.observacao:''}}
+    <small>Informado por {{r.responsavel}} · Lançado por {{r.autor}}</small>
+  </p>
+  }@empty{ @if(!i.canceladaEm){
+  <p class="ausente">Sem resultado informado</p>
+  } } @if(i.canceladaEm){<small
+    >Cancelada em {{quando(i.canceladaEm)}} por {{i.canceladaPor}}. {{i.cancelamentoMotivo}}.
+    {{i.doseUsada===null?'':i.doseUsada?'Dose usada, sem devolução.':'Dose devolvida ao lote.'}}</small
+  >}@else{ <small>Lançado por {{i.autor}}{{i.partoId?' · Ligada a um parto':''}}</small>
+  @if(editando('resultado',i.id)){
+  <form class="stack lancamento" [formGroup]="formResultado" (ngSubmit)="informar(i)">
+    <div class="lado">
+      <label>Data do resultado<input type="date" formControlName="data" [attr.max]="hoje()" /></label>
+      <label
+        >Resultado<select formControlName="resultado">
+          <option value="">Escolha</option>
+          @for(s of situacoes;track s){
+          <option [value]="s">{{nomes[s]}}</option>
+          }
+        </select></label
+      >
+    </div>
+    <label>Quem informou<input formControlName="responsavel" maxlength="120" /></label>
+    <label
+      >{{formResultado.controls.resultado.value==='OUTRO'?'Descrição':'Observação (opcional)'}}<input
+        formControlName="observacao"
+        maxlength="1000"
+    /></label>
+    @if(erro()){
+    <p class="alerta" role="alert">{{erro()}}</p>
+    }
+    <div class="acoes">
+      <button class="primary" [disabled]="ocupado()">Gravar resultado</button>
+      <button type="button" class="secondary" (click)="aberto.set(null)">Voltar</button>
+    </div>
+  </form>
+  }@else if(editando('cancelar',i.id)){
+  <form class="stack lancamento" [formGroup]="formCancelar" (ngSubmit)="cancelar(i)">
+    @if(i.origem==='ATUAL'){
+    <fieldset>
+      <legend>A dose foi usada?</legend>
+      <label class="check"
+        ><input type="radio" formControlName="dose" value="USADA" /> Sim. O saldo não muda</label
+      >
+      <label class="check"
+        ><input type="radio" formControlName="dose" value="VOLTA" /> Não. A dose volta ao lote</label
+      >
+      <p class="nota">
+        Se o animal foi trocado e você vai lançar a aplicação certa em seguida, devolva a dose. O novo
+        lançamento fará a baixa.
+      </p>
+    </fieldset>
+    }
+    <label>Motivo do cancelamento<input formControlName="motivo" maxlength="300" /></label>
+    @if(erro()){
+    <p class="alerta" role="alert">{{erro()}}</p>
+    }
+    <div class="acoes">
+      <button class="primary" [disabled]="ocupado()">Confirmar cancelamento</button>
+      <button type="button" class="secondary" (click)="aberto.set(null)">Voltar</button>
+    </div>
+  </form>
+  }@else{
+  <div>
+    @if(podeLancar()){<button class="text-btn" (click)="abrir('resultado',i.id)">
+      Informar resultado</button
+    >} @if(podeCorrigir()){<button class="text-btn" (click)="abrir('cancelar',i.id)">
+      Cancelar inseminação</button
+    >}
+  </div>
+  } }
+</article>
+}@empty{
+<p class="ausente">Nenhuma inseminação registrada.</p>
+} @if(c.total>c.limite){
+<div class="paginas">
+  <button [disabled]="pagina()===1" (click)="pagina.set(pagina()-1)">Anterior</button
+  ><span>{{pagina()}}</span
+  ><button [disabled]="pagina()*c.limite>=c.total" (click)="pagina.set(pagina()+1)">Próxima</button>
+</div>
+} }@else{
+<p role="status">Carregando inseminações…</p>
+}
+<h3>Partos</h3>
+@if(partos.error()){
+<p class="alerta" role="alert">
+  {{mensagem(partos.error())}}
+  <button class="text-btn" (click)="partos.reload()">Tentar novamente</button>
+</p>
+}@else if(partos.hasValue()){ @for(p of partos.value().itens;track p.id){
+<article class="evento" [class.lacuna]="p.canceladoEm">
+  <strong>{{dia(p.data)}}{{p.canceladoEm?' · Cancelado':''}}</strong>
+  <p>
+    @for(c of p.crias;track c.id;let ultimo=$last){<a
+      class="elo"
+      routerLink="/rebanho"
+      [queryParams]="{ficha:c.id}"
+      >{{rotulo(c)}}</a
+    >{{ultimo?'':', '}}}@empty{Nenhuma ficha de cria associada}
+  </p>
+  @if(p.inseminacao;as i){<small
+    >Inseminação {{i.data?'de '+dia(i.data):'sem data'}}. {{p.paiConfirmado&&p.touro?'Pai confirmado:
+    '+rotulo(p.touro):'Pai não confirmado'}}</small
+  >} @if(p.observacao){<small>{{p.observacao}}</small>} @if(p.canceladoEm){<small
+    >Cancelado em {{quando(p.canceladoEm)}} por {{p.canceladoPor}}. {{p.cancelamentoMotivo}}</small
+  >}@else{ <small>Lançado por {{p.autor}}</small> @if(editando('cancelarParto',p.id)){
+  <form class="stack lancamento" [formGroup]="formCancelar" (ngSubmit)="cancelarParto(p)">
+    <p class="nota">A mãe, o pai e o nascimento que este parto gravou nas crias serão desfeitos.</p>
+    <label>Motivo do cancelamento<input formControlName="motivo" maxlength="300" /></label>
+    @if(erro()){
+    <p class="alerta" role="alert">{{erro()}}</p>
+    }
+    <div class="acoes">
+      <button class="primary" [disabled]="ocupado()">Confirmar cancelamento</button>
+      <button type="button" class="secondary" (click)="aberto.set(null)">Voltar</button>
+    </div>
+  </form>
+  }@else if(podeCorrigir()){<button class="text-btn" (click)="abrir('cancelarParto',p.id)">
+    Cancelar parto</button
+  >} }
+</article>
+}@empty{
+<p class="ausente">Nenhum parto registrado.</p>
+} }@else{
+<p role="status">Carregando partos…</p>
+}

@@ -1,6 +1,6 @@
 # Caderno Rural · Rebanho Holandês
 
-Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. A Sprint 5 entrega o catálogo de touros, os fornecedores e o estoque de doses por lote, com extrato e estorno. O banco começa vazio.
+Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. A Sprint 5 entrega o catálogo de touros, os fornecedores e o estoque de doses por lote, com extrato e estorno. A Sprint 6 entrega inseminações com baixa de dose, resultados, partos e o histórico por data do fato. O banco começa vazio.
 
 ## Executar a partir de uma cópia limpa
 
@@ -39,7 +39,7 @@ Os brincos começam em 0501 e o 0047 fica livre para a demonstração. O comando
 
 ## Organização
 
-- `apps/api/src/modulos` contém identidade, rebanho, produção, sanidade, estoque e auditoria. NestJS aplica autorização global, validação estrita e tratamento de erros em `/api/v1`.
+- `apps/api/src/modulos` contém identidade, rebanho, produção, sanidade, estoque, reprodução e auditoria. NestJS aplica autorização global, validação estrita e tratamento de erros em `/api/v1`.
 - `apps/api/src/plataforma` contém a configuração, a conexão Drizzle e o esquema PostgreSQL. O SQL e os metadados para as próximas migrações ficam em `apps/api/drizzle`. Após alterar o esquema, gere uma migração com `npm run db:generate` e revise o SQL.
 - `apps/web/src/app` contém as rotas Angular, o cliente HTTP de sessão, os formulários reativos e as telas. A fotografia da entrada é ilustrativa e foi gerada para o projeto.
 - `infra/compose.yaml` sobe as duas instâncias com volumes e verificação de saúde.
@@ -61,7 +61,7 @@ Os caminhos abaixo usam o prefixo `/api/v1`. Escritas exigem o cabeçalho `Origi
 | GET, PATCH | /animais/:id           | Consulta da ficha. ADMIN corrige enviando versao, motivo e somente os campos alterados                                       |
 | POST       | /animais/:id/arquivar  | ADMIN envia versao e motivo. Retorna 200 com a ficha arquivada                                                               |
 | POST       | /animais/:id/reativar  | ADMIN envia versao, motivo e o brinco conferido no animal. Retorna 200                                                       |
-| GET        | /animais/:id/historico | Histórico paginado com instante, autor, motivo e valores registrados                                                         |
+| GET        | /animais/:id/historico | Fatos paginados pela data, com a origem de cada item                                                                         |
 
 Exemplo de corpo de criação de ficha, com data civil e identificação textual.
 
@@ -172,6 +172,45 @@ Os tipos são `ENTRADA`, `SAIDA`, `AJUSTE_ENTRADA` e `AJUSTE_SAIDA`. Os ajustes 
 
 Se o saldo divergir da soma dos movimentos, as baixas do lote retornam 409 com `SALDO_DIVERGENTE` até a conciliação. As regras estão em [catálogo e estoque](docs/decisoes/catalogo-e-estoque.md).
 
+## Inseminações e partos
+
+| Método    | Rota                         | Resultado                                                                               |
+| --------- | ---------------------------- | --------------------------------------------------------------------------------------- |
+| GET, POST | /inseminacoes                | Busca por matrizId, de e ate ou registra um evento com `Idempotency-Key`                |
+| GET       | /inseminacoes/:id            | Evento, movimento, devolução e resultados                                               |
+| POST      | /inseminacoes/:id/resultados | Inclui data, resultado, responsavel e observacao. Preserva os anteriores                |
+| POST      | /inseminacoes/:id/cancelar   | ADMIN envia motivo e, no registro atual, doseUsada. Devolve a dose somente se for falso |
+| GET, POST | /partos                      | Busca por maeId, de e ate ou registra data, criaIds, inseminacaoId e paiConfirmado      |
+| POST      | /partos/:id/cancelar         | ADMIN envia motivo. Desfaz o que o parto gravou nas crias                               |
+
+Registro atual. O touro vem do lote e uma dose é baixada na mesma transação.
+
+```http
+POST /api/v1/inseminacoes
+Idempotency-Key: 99a16fde-5f29-4c69-80a1-14d177c283da
+
+{
+  "matrizId": "33c5f255-9024-4088-a4e6-c0f438888f1d",
+  "loteId": "fa2c84c1-4296-4137-86b5-baaef5c8192c",
+  "origem": "ATUAL",
+  "data": "2026-12-10"
+}
+```
+
+Registro histórico. Não mexe no estoque, e `data` e `touroId` podem ser nulos.
+
+```json
+{
+  "matrizId": "33c5f255-9024-4088-a4e6-c0f438888f1d",
+  "origem": "HISTORICO",
+  "data": null,
+  "touroId": null,
+  "referencia": "Caderno 3, março de 2019"
+}
+```
+
+A cria só recebe pai quando `paiConfirmado` é verdadeiro e a inseminação tem touro conhecido. O sistema não deduz prenhez nem paternidade. As regras estão em [inseminações e partos](docs/decisoes/inseminacoes-e-partos.md).
+
 ## Sessões e operação
 
 As senhas usam Argon2id. O servidor guarda o resumo do identificador aleatório da sessão. O prazo é de 30 minutos sem requisições autenticadas e de 8 horas desde a entrada. Alterações de perfil, bloqueio e logout invalidam a sessão no servidor. O limite de entrada usa janelas de 15 minutos, com 10 tentativas por conta e 40 por IP da conexão. Ajuste esses valores após observar o uso na fazenda. A aplicação grava autor, instante, entidade, ação e motivo. A tela lembra o e-mail somente quando solicitado.
@@ -191,6 +230,6 @@ npm run test:navegador
 
 Cada suíte cria e encerra sua própria base em um servidor de teste. Os testes HTTP verificam autenticação, autorização, cookies, origem e CSRF, limite de tentativas, expiração, concorrência, migração repetida e falha da sonda de saúde. O teste de navegador usa o build e captura entrada em computador e celular e uma ficha fictícia em `.local/evidencias`. Para usar o Chrome já instalado, defina `PLAYWRIGHT_CHANNEL=chrome`. O workflow em `.github/workflows/verificar.yml` repete as verificações e disponibiliza as capturas como artefato.
 
-A suíte do rebanho cobre zeros à esquerda, duplicação, edição simultânea, arquivamento e as cargas de 10 e 200 fichas. As suítes de importação e genealogia cobrem arquivos inválidos, confirmações simultâneas, prévia expirada e ciclos com três ou mais gerações. As suítes de produção e sanidade cobrem intervalos, totais, lacunas, duplicidade por dia e correção simultânea. A suíte de estoque disputa a última dose com conexões reais, repete envios e compara o saldo com a soma dos movimentos.
+A suíte do rebanho cobre zeros à esquerda, duplicação, edição simultânea, arquivamento e as cargas de 10 e 200 fichas. As suítes de importação e genealogia cobrem arquivos inválidos, confirmações simultâneas, prévia expirada e ciclos com três ou mais gerações. As suítes de produção e sanidade cobrem intervalos, totais, lacunas, duplicidade por dia e correção simultânea. A suíte de estoque disputa a última dose com conexões reais, repete envios e compara o saldo com a soma dos movimentos. A suíte de reprodução derruba a conexão depois da baixa, perde a resposta de um envio e cancela eventos com e sem devolução.
 
-As próximas sprints do manual cobrem reprodução, documentos, relatórios e recuperação de cópias. As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.
+As próximas sprints do manual cobrem documentos, relatórios e recuperação de cópias. As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.

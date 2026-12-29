@@ -55,6 +55,8 @@ export interface Movimento {
   criadoEm: string;
   estornadoPor: string | null;
   inseminacaoId: string | null;
+  /** Matriz da inseminação que gerou o movimento. */
+  matrizId: string | null;
 }
 export const nomesTipos: Record<TipoAvulso, string> = {
   ENTRADA: 'Entrada',

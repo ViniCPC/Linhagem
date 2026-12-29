@@ -132,7 +132,7 @@
   <h2 id="titulo-ficha">{{a.brinco?'Brinco '+a.brinco:a.nome||'Animal externo'}}</h2>
   @if(!externo){
   <div class="abas" role="group" aria-label="Seções da ficha">
-    @for(b of abas;track b.id){<button [attr.aria-pressed]="aba()===b.id" (click)="aba.set(b.id)">
+    @for(b of abas;track b.id){<button [attr.aria-pressed]="aba()===b.id" (click)="mudarAba(b.id)">
       {{b.titulo}}</button
     >}
   </div>
@@ -151,6 +151,10 @@
     [podeLancar]="lanca"
     [podeCorrigir]="admin"
   />
+  } }@else if(aba()==='reproducao'){ @if(a.sexo==='M'){
+  <p class="ausente">Inseminações e partos ficam na ficha da matriz.</p>
+  }@else{
+  <app-reproducao [animal]="a" [podeLancar]="lanca" [podeCorrigir]="admin" />
   } }@else if(aba()==='saude'){
   <app-ocorrencias [animalId]="a.id" [podeLancar]="lanca" [podeCorrigir]="admin" />
   }@else{
@@ -191,13 +195,19 @@
   </p>
   } @else if(eventos.hasValue()){@for(ev of eventos.value().itens;track ev.id){
   <article class="evento">
+    @if(ev.origem==='FICHA'){
     <strong>{{nomeAcao(ev.acao)}}</strong
     ><small>{{instante(ev.instante)}} · {{ev.autor||'Sistema'}}</small>
     <p>{{ev.motivo}}</p>
     @if(ev.detalhes.pais;as p){<small
       >Mãe {{p.mae||'desconhecida'}} · Pai {{p.pai||'desconhecido'}}</small
     >}@else{ @if(ev.detalhes.antes;as antes){<small>Antes · {{descrever(antes)}}</small>}
-    @if(ev.detalhes.depois;as depois){<small>Registro · {{descrever(depois)}}</small>} }
+    @if(ev.detalhes.depois;as depois){<small>Registro · {{descrever(depois)}}</small>} } }@else{ @let
+    x=fato(ev);
+    <strong>{{x.titulo}}</strong>
+    <small>{{ev.data?dia(ev.data):'Data desconhecida'}}{{ev.autor?' · Lançado por '+ev.autor:''}}</small>
+    <p>{{x.texto}}</p>
+    }
   </article>
   } @if(eventos.value().total>10){
   <div class="paginas">

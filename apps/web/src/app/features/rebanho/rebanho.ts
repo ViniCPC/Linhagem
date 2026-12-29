@@ -19,18 +19,13 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formatarDia, formatarInstante, hoje } from '../../shared/medidas';
 import { Lactacoes } from '../producao/lactacoes';
 import { Medicoes } from '../producao/medicoes';
+import { Reproducao } from '../reproducao/reproducao';
 import { Ocorrencias } from '../sanidade/ocorrencias';
 import { rotulo, type Animal, type Lista } from './animal';
 import { Filiacao } from './filiacao';
+import { descreverFato, type Evento } from './historico';
+type Aba = 'ficha' | 'producao' | 'reproducao' | 'saude';
 type Modo = 'ficha' | 'criar' | 'editar' | 'arquivar' | 'reativar';
-interface Evento {
-  id: string;
-  instante: string;
-  acao: string;
-  motivo: string;
-  autor: string;
-  detalhes: { antes?: Animal; depois: Animal; pais?: { pai: string | null; mae: string | null } };
-}
 const campos = ['brinco', 'nome', 'sexo', 'raca', 'nascimento'] as const;
 type Campo = (typeof campos)[number];
 const valores = (a: Animal | null) => ({
@@ -55,7 +50,7 @@ const titulos: Record<Modo, string> = {
   reativar: 'Reativar ficha',
 };
 @Component({
-  imports: [ReactiveFormsModule, Icon, DatePipe, Filiacao, Lactacoes, Medicoes, Ocorrencias],
+  imports: [ReactiveFormsModule, Icon, DatePipe, Filiacao, Lactacoes, Medicoes, Ocorrencias, Reproducao],
   templateUrl: './rebanho.html',
 })
 export class Rebanho {
@@ -71,9 +66,10 @@ export class Rebanho {
   readonly abas = [
     { id: 'ficha', titulo: 'Ficha' },
     { id: 'producao', titulo: 'Produção' },
+    { id: 'reproducao', titulo: 'Reprodução' },
     { id: 'saude', titulo: 'Saúde' },
   ] as const;
-  readonly aba = signal<'ficha' | 'producao' | 'saude'>('ficha');
+  readonly aba = signal<Aba>('ficha');
   readonly resumoLactacao = resource({
     loader: () =>
       firstValueFrom(
@@ -127,6 +123,8 @@ export class Rebanho {
   readonly hoje = hoje;
   readonly instante = formatarInstante;
   readonly rotulo = rotulo;
+  readonly dia = formatarDia;
+  readonly fato = descreverFato;
   nomeSexo(sexo: string | null | undefined) {
     return sexo === 'F' ? 'Fêmea' : sexo === 'M' ? 'Macho' : 'Não informado';
   }
@@ -154,8 +152,15 @@ export class Rebanho {
         ARQUIVAMENTO: 'Arquivamento',
         REATIVACAO: 'Reativação',
         FILIACAO: 'Filiação',
+        NASCIMENTO: 'Dados gravados pelo parto',
+        NASCIMENTO_DESFEITO: 'Parto cancelado',
       }[acao] || 'Correção'
     );
+  }
+  mudarAba(aba: Aba) {
+    this.aba.set(aba);
+    // O histórico reúne os registros feitos nas outras abas.
+    if (aba === 'ficha') this.eventos.reload();
   }
   procurar(texto: string) {
     this.pagina.set(1);
@@ -196,7 +201,11 @@ export class Rebanho {
     }
     try {
       const a = await firstValueFrom(this.http.get<Animal>(api + '/animais/' + encodeURIComponent(id)));
-      if (this.rota.snapshot.queryParamMap.get('ficha') === id) this.abrir(a);
+      const parametros = this.rota.snapshot.queryParamMap;
+      if (parametros.get('ficha') !== id) return;
+      this.abrir(a);
+      const aba = this.abas.find((b) => b.id === parametros.get('aba'));
+      if (aba && a.origem !== 'EXTERNO') this.aba.set(aba.id);
     } catch (e) {
       this.erroFicha.set(mensagem(e));
     }

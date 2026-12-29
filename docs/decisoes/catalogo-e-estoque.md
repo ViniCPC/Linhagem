@@ -50,6 +50,6 @@ Touro e fornecedor do lote podem ser corrigidos até o primeiro movimento.
 
 ## Pendências
 
-- O movimento já tem o campo da inseminação, sem chave estrangeira até a Sprint 6 criar a tabela. A devolução dessas doses é recusada no estorno avulso.
+- A baixa de uma [inseminação](inseminacoes-e-partos.md) não aceita o estorno avulso. A devolução ocorre no cancelamento do evento.
 - O contrato não prevê correção de fornecedor nem do perfil comercial do touro. Um erro de digitação nesses cadastros ainda não tem tela de correção. O nome do touro externo pode ser corrigido na ficha.
 - Os anexos do catálogo foram adiados, como o manual permite.

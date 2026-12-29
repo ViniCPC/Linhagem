@@ -141,6 +141,10 @@
             </button>
           </div>
         </form>
+        }@else if(m.matrizId){
+        <a class="elo" routerLink="/rebanho" [queryParams]="{ficha:m.matrizId,aba:'reproducao'}"
+          >Ver inseminação na ficha</a
+        >
         }@else if(admin()&&m.tipo!=='ESTORNO'&&!m.estornadoPor&&!m.inseminacaoId){
         <button
           class="text-btn"

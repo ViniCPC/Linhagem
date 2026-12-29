@@ -1,0 +1,82 @@
+<form class="stack lancamento" [formGroup]="form" (ngSubmit)="salvar()">
+  <h3>Registrar parto</h3>
+  <p>Mãe <strong>{{rotulo(mae())}}</strong></p>
+  <label>Data do parto<input type="date" formControlName="data" [attr.max]="hoje()" /></label>
+  @if(inseminacoes.error()){
+  <p class="alerta" role="alert">
+    {{mensagem(inseminacoes.error())}}
+    <button type="button" class="text-btn" (click)="inseminacoes.reload()">Tentar novamente</button>
+  </p>
+  }
+  <label
+    >Inseminação ligada ao parto<select formControlName="inseminacaoId">
+      <option value="">Não informada</option>
+      @if(inseminacoes.hasValue()){@for(i of inseminacoes.value();track i.id){
+      <option [value]="i.id">
+        {{i.data?dia(i.data):'Sem data'}} · {{i.touro?rotulo(i.touro):'touro não informado'}}
+      </option>
+      }}
+    </select></label
+  >
+  <fieldset>
+    <legend>Crias com ficha (opcional)</legend>
+    @for(c of crias();track c.id){
+    <p>
+      <strong>{{rotulo(c)}}</strong>
+      <button
+        type="button"
+        class="text-btn"
+        [attr.aria-label]="'Remover '+rotulo(c)"
+        (click)="remover(c)"
+      >
+        Remover
+      </button>
+    </p>
+    }
+    <div class="search">
+      <input
+        #texto
+        type="search"
+        aria-label="Brinco ou nome da cria"
+        placeholder="Brinco ou nome"
+        (keydown.enter)="$event.preventDefault();procurar(texto.value)"
+      /><button type="button" class="text-btn" aria-label="Buscar cria" (click)="procurar(texto.value)">
+        Buscar
+      </button>
+    </div>
+    @if(achados();as r){
+    <div class="opcoes" role="status">
+      @for(a of r.itens;track a.id){<button
+        type="button"
+        class="text-btn"
+        (click)="incluir(a);texto.value=''"
+      >
+        {{rotulo(a)}}{{a.arquivado?' (arquivado)':''}}</button
+      >}@empty{<small>Nenhuma ficha encontrada. Cadastre a cria no rebanho antes.</small>}
+      @if(r.total>r.limite){<small>Há mais resultados. Detalhe a busca.</small>}
+    </div>
+    }
+    <p class="nota">A ficha da cria recebe esta mãe e, se faltar, a data de nascimento.</p>
+  </fieldset>
+  @if(touro();as t){ @if(crias().length){
+  <label class="check"
+    ><input type="checkbox" formControlName="paiConfirmado" /> A equipe confirmou {{rotulo(t)}} como
+    pai</label
+  >
+  } }
+  <label
+    >Observação (opcional)<input
+      formControlName="observacao"
+      maxlength="1000"
+      placeholder="Ex. Uma cria sem ficha"
+  /></label>
+  @if(erro()){
+  <p class="alerta" role="alert">{{erro()}}</p>
+  }
+  <div class="acoes">
+    <button class="primary" [disabled]="ocupado()">{{ocupado()?'Gravando…':'Gravar parto'}}</button>
+    <button type="button" class="secondary" [disabled]="ocupado()" (click)="cancelado.emit()">
+      Voltar
+    </button>
+  </div>
+</form>

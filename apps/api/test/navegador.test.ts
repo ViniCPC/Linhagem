@@ -498,6 +498,149 @@ test('estoque | touro externo, dez doses, envio repetido, estorno e conferência
     await ctx.close();
   }
 });
+test('reprodução | dose única enviada duas vezes, histórico, parto e cancelamento', async () => {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'pt-BR',
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
+  const erros: string[] = [];
+  page.on('pageerror', (e) => erros.push(e.message));
+  const consultar = async (texto: string) => (await base.banco.pool.query(texto)).rows;
+  const ficha = page.getByRole('dialog');
+  const evento = (texto: string) => ficha.getByRole('article').filter({ hasText: texto });
+  const semRolagem = async () =>
+    assert.ok(await ficha.evaluate((d) => d.scrollWidth <= d.clientWidth), 'a ficha não rola de lado');
+  try {
+    await consultar(`
+      with matrizes as (insert into animais(brinco,nome,sexo)
+          values('0301','Violeta','F'),('0302','Safira','F'),('0303','Topázio','M')),
+        pai as (insert into animais(origem,nome,sexo) values('EXTERNO','Relâmpago','M') returning id),
+        t as (insert into touros(animal_id,central,codigo) select id,'Central B','HOL-9' from pai returning id),
+        f as (insert into fornecedores(nome) values('Fornecedor da reprodução') returning id),
+        l as (insert into lotes(touro_id,fornecedor_id,codigo,localizacao,custo_situacao,saldo)
+          select t.id,f.id,'UNICA','Botijão 3','DESCONHECIDO',1 from t,f returning id)
+      insert into movimentos(lote_id,tipo,variacao,saldo_apos,motivo,autor_id)
+        select l.id,'ENTRADA',1,1,'Compra',(select id from usuarios limit 1) from l`);
+    await page.goto(endereco);
+    await page.getByLabel('E-mail', { exact: true }).fill(email);
+    await page.getByLabel('Senha', { exact: true }).fill(senha);
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.getByRole('button', { name: 'Abrir ficha 0301' }).click();
+    await page.getByRole('button', { name: 'Reprodução', exact: true }).click();
+    await page.getByRole('button', { name: 'Registrar inseminação' }).click();
+    await page.getByLabel('Data da inseminação').fill('2026-01-10');
+    const lote = page.getByRole('combobox', { name: 'Lote da dose' });
+    const opcao = lote.locator('option', { hasText: 'Relâmpago · UNICA · 1 dose' });
+    await lote.selectOption((await opcao.getAttribute('value'))!);
+    await page.getByText('Saldo após a baixa: 0').waitFor();
+    await semRolagem();
+    await page.screenshot({ path: resolve(evidencias, 'inseminacao-celular.png') });
+    // O servidor grava, a resposta se perde e a pessoa envia de novo.
+    let perdidas = 0;
+    await page.route(
+      (url) => url.pathname.endsWith('/inseminacoes'),
+      async (rota) => {
+        if (rota.request().method() !== 'POST' || perdidas) return rota.continue();
+        perdidas++;
+        await rota.fetch();
+        await rota.abort();
+      },
+    );
+    await page.getByRole('button', { name: 'Gravar inseminação' }).click();
+    await page.getByRole('alert').filter({ hasText: 'A confirmação não chegou.' }).waitFor();
+    await page.getByRole('button', { name: 'Gravar inseminação' }).click();
+    await page.getByText('Saldo do lote após a baixa: 0.').waitFor();
+    const contar = `select (select count(*)::int from inseminacoes) eventos,
+      (select count(*)::int from movimentos where inseminacao_id is not null) baixas`;
+    assert.deepEqual(await consultar(contar), [{ eventos: 1, baixas: 1 }]);
+    await page.getByRole('button', { name: 'Registrar inseminação' }).click();
+    await page.getByRole('button', { name: 'Histórico', exact: true }).click();
+    await page.getByLabel('Fonte do registro').fill('Caderno 1, sem data');
+    await page.getByRole('button', { name: 'Gravar inseminação' }).click();
+    await page.getByText('O estoque não mudou.').waitFor();
+    await evento('Data desconhecida · Histórico').getByText('Touro não informado').waitFor();
+    assert.deepEqual(await consultar(contar), [{ eventos: 2, baixas: 1 }]);
+    const atual = evento('10/01/2026 · Atual');
+    await atual.getByRole('button', { name: 'Informar resultado' }).click();
+    await page.getByLabel('Data do resultado').fill('2026-02-20');
+    await page.getByRole('combobox', { name: 'Resultado' }).selectOption('PRENHE');
+    await page.getByLabel('Quem informou').fill('Veterinário fictício');
+    await page.getByRole('button', { name: 'Gravar resultado' }).click();
+    await atual.getByText('Informado por Veterinário fictício').waitFor();
+    await semRolagem();
+    await page.screenshot({ path: resolve(evidencias, 'reproducao-celular.png') });
+    // O extrato mostra uma única saída e volta para a ficha.
+    await atual.getByRole('link', { name: 'UNICA' }).click();
+    await page.getByRole('heading', { name: 'UNICA' }).waitFor();
+    const extrato = page.getByRole('list', { name: 'Extrato do lote' });
+    await extrato.getByText('Inseminação de 0301 · Violeta em 10/01/2026').waitFor();
+    assert.equal(await extrato.getByText('Saída', { exact: true }).count(), 1);
+    await extrato.getByRole('link', { name: 'Ver inseminação na ficha' }).click();
+    await page.getByRole('heading', { name: 'Brinco 0301' }).waitFor();
+    await atual.waitFor();
+    // Parto com duas crias e pai confirmado.
+    await page.getByRole('button', { name: 'Registrar parto' }).click();
+    await page.getByLabel('Data do parto').fill('2026-10-15');
+    const ligada = page.getByRole('combobox', { name: 'Inseminação ligada ao parto' });
+    await ligada.selectOption({ label: '10/01/2026 · Relâmpago' });
+    for (const brinco of ['0302', '0303']) {
+      await page.getByLabel('Brinco ou nome da cria').fill(brinco);
+      await page.getByRole('button', { name: 'Buscar cria' }).click();
+      await ficha.getByRole('button', { name: new RegExp('^' + brinco) }).click();
+    }
+    await page.getByLabel('A equipe confirmou Relâmpago como pai').check();
+    await semRolagem();
+    await page.screenshot({ path: resolve(evidencias, 'parto-celular.png') });
+    await page.getByRole('button', { name: 'Gravar parto' }).click();
+    await page.getByText('Parto gravado.').waitFor();
+    const parto = evento('Pai confirmado: Relâmpago');
+    await parto.getByRole('link', { name: '0302 · Safira' }).waitFor();
+    await page.getByRole('button', { name: 'Ficha', exact: true }).click();
+    await evento('Crias: 0302 · Safira, 0303 · Topázio').waitFor();
+    await evento('Resultado informado: prenhe').waitFor();
+    await ficha.getByText('Inseminação histórica').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: resolve(evidencias, 'historico-celular.png') });
+    await page.getByRole('button', { name: 'Reprodução', exact: true }).click();
+    await parto.getByRole('link', { name: '0303 · Topázio' }).click();
+    await page.getByRole('heading', { name: 'Brinco 0303' }).waitFor();
+    await ficha.getByRole('region', { name: 'Pai' }).getByText('Relâmpago').waitFor();
+    await ficha.getByText('15/10/2026', { exact: true }).first().waitFor();
+    await page.goBack();
+    await page.getByRole('heading', { name: 'Brinco 0301' }).waitFor();
+    await page.getByRole('button', { name: 'Reprodução', exact: true }).click();
+    // O cancelamento pede a decisão sobre a dose e respeita o parto ligado.
+    await atual.getByRole('button', { name: 'Cancelar inseminação' }).click();
+    await page.getByLabel('Motivo do cancelamento').fill('Brinco trocado');
+    await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await page.getByRole('alert').filter({ hasText: 'Informe se a dose foi usada.' }).waitFor();
+    await page.getByLabel('Não. A dose volta ao lote').check();
+    await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await page.getByRole('alert').filter({ hasText: 'Cancele o parto antes.' }).waitFor();
+    await page.screenshot({ path: resolve(evidencias, 'cancelamento-celular.png') });
+    await parto.getByRole('button', { name: 'Cancelar parto' }).click();
+    await page.getByLabel('Motivo do cancelamento').fill('Mãe trocada');
+    await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await page.getByText('Parto cancelado.').waitFor();
+    await atual.getByRole('button', { name: 'Cancelar inseminação' }).click();
+    await page.getByLabel('Não. A dose volta ao lote').check();
+    await page.getByLabel('Motivo do cancelamento').fill('Brinco trocado');
+    await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+    await page.getByText('Inseminação cancelada. A dose voltou ao lote.').waitFor();
+    await atual.getByText('Dose devolvida ao lote.').waitFor();
+    assert.deepEqual(await consultar("select saldo from lotes where codigo='UNICA'"), [{ saldo: 1 }]);
+    assert.deepEqual(
+      await consultar("select mae_id, pai_id, nascimento from animais where brinco in ('0302','0303')"),
+      [1, 2].map(() => ({ mae_id: null, pai_id: null, nascimento: null })),
+    );
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+  }
+});
 test('celular | consulta por brinco, permissão e sessão expirada', async () => {
   const ctx = await browser.newContext({
     viewport: { width: 390, height: 844 },

@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Component, computed, ElementRef, inject, resource, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -6,7 +6,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom, map } from 'rxjs';
 import { api, mensagem, Sessao } from '../../core/sessao';
 import { Icon } from '../../shared/icon';
-import { Intencao } from '../../shared/intencao';
+import { Intencao, respondeu, semResposta } from '../../shared/intencao';
 import { formatarDoses, formatarInstante, lerDoses } from '../../shared/medidas';
 import { rotulo, type Lista } from '../rebanho/animal';
 import { LoteForm } from './lote-form';
@@ -122,14 +122,8 @@ export class PaginaLote {
       await this.atualizar();
       return recibo;
     } catch (e) {
-      const respondeu = e instanceof HttpErrorResponse && !!e.error?.codigo;
-      if (respondeu) await this.atualizar();
-      return this.recusar(
-        operacao,
-        respondeu
-          ? mensagem(e)
-          : 'A confirmação não chegou. Envie de novo sem mudar os dados. A operação não será gravada duas vezes.',
-      );
+      if (respondeu(e)) await this.atualizar();
+      return this.recusar(operacao, respondeu(e) ? mensagem(e) : semResposta);
     } finally {
       this.ocupado.set(false);
     }
