@@ -460,3 +460,30 @@ export const partosCrias = pgTable(
       .where(sql`${t.vigente}`),
   ],
 );
+export const tiposDocumento = ['application/pdf', 'image/jpeg', 'image/png'] as const;
+export type TipoDocumento = (typeof tiposDocumento)[number];
+/** O conteúdo fica na pasta privada, com a chave como nome. Aqui ficam os dados do arquivo. */
+export const documentos = pgTable(
+  'documentos',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    animalId: uuid('animal_id').references(() => animais.id),
+    loteId: uuid('lote_id').references(() => lotes.id),
+    nome: varchar({ length: 200 }).notNull(),
+    tipo: varchar({ length: 40, enum: tiposDocumento }).notNull(),
+    tamanho: integer().notNull(),
+    sha256: varchar({ length: 64 }).notNull(),
+    chave: varchar({ length: 64 }).notNull().unique(),
+    autorId: uuid('autor_id')
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: instante('criado_em').notNull().defaultNow(),
+  },
+  (t) => [
+    // O mesmo conteúdo entra uma vez em cada ficha ou lote. Reenviar não duplica.
+    uniqueIndex('documentos_animal_idx').on(t.animalId, t.sha256),
+    uniqueIndex('documentos_lote_idx').on(t.loteId, t.sha256),
+    check('documentos_vinculo', sql`(${t.animalId} is null) <> (${t.loteId} is null)`),
+    check('documentos_tamanho', sql`${t.tamanho} > 0`),
+  ],
+);

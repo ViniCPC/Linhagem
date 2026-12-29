@@ -1,4 +1,4 @@
-import { and, count, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Transacao } from '../../plataforma/banco';
 import { falha } from '../../plataforma/http';
 import {
@@ -14,12 +14,15 @@ import {
 } from '../../plataforma/schema';
 import { dataNaFazenda } from '../../plataforma/tempo';
 
-/** Animal com período documentado que inclui o dia de hoje. */
-export const emLactacao = () => {
+function periodoDeHoje(campo: SQL) {
   const hoje = dataNaFazenda();
-  return sql`exists (select 1 from ${lactacoes} where ${lactacoes.animalId} = ${animais.id}
-    and ${lactacoes.inicio} <= ${hoje} and (${lactacoes.fim} is null or ${lactacoes.fim} > ${hoje}))`;
-};
+  return sql`select ${campo} from ${lactacoes} where ${lactacoes.animalId} = ${animais.id}
+    and ${lactacoes.inicio} <= ${hoje} and (${lactacoes.fim} is null or ${lactacoes.fim} > ${hoje})`;
+}
+/** Animal com período documentado que inclui o dia de hoje. */
+export const emLactacao = () => sql`exists (${periodoDeHoje(sql`1`)})`;
+/** Início desse período. A restrição de sobreposição garante no máximo um. */
+export const inicioDaLactacao = () => sql`(${periodoDeHoje(sql`${lactacoes.inicio}`)})`;
 export const comPendencia = sql`exists (select 1 from ${lactacoesPendentes}
   where ${lactacoesPendentes.animalId} = ${animais.id} and ${lactacoesPendentes.resolvidaEm} is null)`;
 

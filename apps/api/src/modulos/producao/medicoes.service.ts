@@ -26,6 +26,15 @@ function recusarFuturo(data?: string) {
     throw falha(400, 'DATA_FUTURA', 'A data não pode estar no futuro.', 'data');
 }
 
+/** Datas inclusivas. Sem informação, usa os últimos 30 dias. */
+export function resolverPeriodo(q: Periodo) {
+  const ate = q.ate ?? dataNaFazenda();
+  const de = q.de ?? somarDias(ate, -29);
+  if (de > ate) throw falha(400, 'INTERVALO_INVALIDO', 'A data inicial deve vir antes da final.', 'de');
+  if (somarDias(de, 366) <= ate)
+    throw falha(400, 'INTERVALO_GRANDE', 'Consulte até 366 dias por vez.', 'de');
+  return { de, ate };
+}
 /** Leite individual e tanque usam tabelas e consultas separadas. Nenhum total cruza os dois. */
 @Injectable()
 export class MedicoesService {
@@ -46,12 +55,7 @@ export class MedicoesService {
     q: Periodo,
     filtro?: SQL,
   ) {
-    const ate = q.ate ?? dataNaFazenda();
-    const de = q.de ?? somarDias(ate, -29);
-    if (de > ate)
-      throw falha(400, 'INTERVALO_INVALIDO', 'A data inicial deve vir antes da final.', 'de');
-    if (somarDias(de, 366) <= ate)
-      throw falha(400, 'INTERVALO_GRANDE', 'Consulte até 366 dias por vez.', 'de');
+    const { de, ate } = resolverPeriodo(q);
     const onde = and(filtro, between(tabela.data, de, ate));
     return this.banco.db.transaction(
       async (tx) => {

@@ -70,6 +70,13 @@ const apresentar = (m: Movimento, autor: string) => ({
   criadoEm: m.criadoEm,
 });
 
+/** Condição da lista de lotes, também usada pelo relatório de estoque. */
+export const filtroLotes = (q: ListarLotes) =>
+  and(
+    q.touroId ? eq(lotes.touroId, q.touroId) : undefined,
+    q.fornecedorId ? eq(lotes.fornecedorId, q.fornecedorId) : undefined,
+    q.disponivel ? gt(lotes.saldo, 0) : undefined,
+  );
 @Injectable()
 export class LotesService {
   constructor(private readonly banco: Banco) {}
@@ -100,11 +107,7 @@ export class LotesService {
       .innerJoin(fornecedores, eq(lotes.fornecedorId, fornecedores.id));
   }
   listar(q: ListarLotes) {
-    const onde = and(
-      q.touroId ? eq(lotes.touroId, q.touroId) : undefined,
-      q.fornecedorId ? eq(lotes.fornecedorId, q.fornecedorId) : undefined,
-      q.disponivel ? gt(lotes.saldo, 0) : undefined,
-    );
+    const onde = filtroLotes(q);
     return this.banco.db.transaction(async (tx) => {
       const itens = await this.consulta(tx)
         .where(onde)

@@ -1,4 +1,11 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, PipeTransform } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  PipeTransform,
+  ValidationPipe,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
 import type { Perfil } from './schema';
@@ -31,6 +38,15 @@ export class SemNulos implements PipeTransform {
     return valor;
   }
 }
+export const validacao = new ValidationPipe({
+  transform: true,
+  whitelist: true,
+  forbidNonWhitelisted: true,
+  forbidUnknownValues: true,
+  validationError: { target: false, value: false },
+  exceptionFactory: (erros) =>
+    falha(400, 'ENTRADA_INVALIDA', 'Confira os campos informados.', erros[0]?.property),
+});
 @Catch()
 export class Erros implements ExceptionFilter {
   catch(erro: unknown, host: ArgumentsHost) {

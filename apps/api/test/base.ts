@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Client } from 'pg';
 import { databaseUrl } from '../src/plataforma/config';
 import { Banco } from '../src/plataforma/banco';
@@ -25,11 +28,15 @@ export async function prepararBase() {
   }
   destino.pathname = '/' + nome;
   process.env.DATABASE_URL = destino.href;
+  const arquivos = await mkdtemp(join(tmpdir(), 'rebanho-arquivos-'));
+  process.env.ARQUIVOS_DIR = arquivos;
   const banco = new Banco();
   async function fechar() {
     await banco.pool.end();
     if (inicial === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = inicial;
+    delete process.env.ARQUIVOS_DIR;
+    await rm(arquivos, { recursive: true, force: true });
     try {
       await controle.query('drop database ' + nome);
     } finally {
@@ -38,7 +45,7 @@ export async function prepararBase() {
   }
   try {
     await migrar(banco);
-    return { banco, fechar };
+    return { banco, arquivos, fechar };
   } catch (e) {
     await fechar();
     throw e;
