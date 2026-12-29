@@ -25,7 +25,7 @@ services:
       retries: 20
   app:
     <<: *restrito
-    image: caderno-rural:${VERSAO:?Defina VERSAO}
+    image: linhagem:${VERSAO:?Defina VERSAO}
     build: { context: ../.., dockerfile: infra/piloto/Dockerfile, target: app }
     restart: unless-stopped
     environment:
@@ -62,7 +62,7 @@ services:
   operacao:
     <<: *restrito
     profiles: [operacao]
-    image: caderno-rural-operacao:${VERSAO}
+    image: linhagem-operacao:${VERSAO}
     build: { context: ../.., dockerfile: infra/piloto/Dockerfile, target: operacao }
     environment:
       APP_ORIGIN: ${APP_ORIGIN}

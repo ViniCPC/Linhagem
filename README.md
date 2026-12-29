@@ -1,6 +1,6 @@
-# Caderno Rural · Rebanho Holandês
+# Linhagem
 
-Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. A Sprint 5 entrega o catálogo de touros, os fornecedores e o estoque de doses por lote, com extrato e estorno. A Sprint 6 entrega inseminações com baixa de dose, resultados, partos e o histórico por data do fato. A Sprint 7 entrega documentos privados, painel, relatórios e exportação em CSV. A Sprint 8 entrega a consulta da auditoria, cópias com restauração conferida, a publicação para o piloto e o roteiro de validação. O banco começa vazio.
+Sistema em português para o rebanho leiteiro holandês de uma fazenda, com genealogia, produção, saúde, estoque de doses e reprodução. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. A Sprint 5 entrega o catálogo de touros, os fornecedores e o estoque de doses por lote, com extrato e estorno. A Sprint 6 entrega inseminações com baixa de dose, resultados, partos e o histórico por data do fato. A Sprint 7 entrega documentos privados, painel, relatórios e exportação em CSV. A Sprint 8 entrega a consulta da auditoria, cópias com restauração conferida, a publicação para o piloto e o roteiro de validação. O banco começa vazio.
 
 **A validação de campo está em aberto.** O piloto só foi simulado com dados fictícios. Não use esta versão no dia a dia antes da conciliação com a equipe e da decisão registrada no [roteiro do piloto](docs/piloto/roteiro-do-piloto.md).
 
@@ -23,7 +23,7 @@ Instale Node.js 24.12 ou superior da série 24, npm e Docker Compose. Execute os
    ```
 
 4. Crie o primeiro administrador com `npm run admin:criar`. Informe nome, e-mail e uma senha de 12 a 256 caracteres nos prompts locais. A senha é mascarada e confirmada. O comando aceita apenas a criação do primeiro administrador ativo.
-5. Execute `npm run dev` e abra [Caderno Rural](http://localhost:4200). A interface encaminha `/api` para `127.0.0.1:3000`. Encerre com Ctrl+C.
+5. Execute `npm run dev` e abra [Linhagem](http://localhost:4200). A interface encaminha `/api` para `127.0.0.1:3000`. Encerre com Ctrl+C.
 6. Entre como administrador e abra **Usuários → Criar acesso**. Crie um operador, encerre a sessão e entre com essa conta. Em **Rebanho**, cadastre o brinco fictício **0047** e abra a ficha. O administrador pode corrigir ou arquivar com motivo. **Consulta** permite leitura. Os testes exercitam a negativa administrativa diretamente pela API.
 
 Os volumes do Compose persistem ao executar `docker compose --env-file .env -f infra/compose.yaml down`. As portas padrão são 55432 para uso e 55433 para testes, ambas em loopback. Para usar PostgreSQL já instalado, configure `DATABASE_URL` e `TEST_DATABASE_URL` apontando para bases distintas e prossiga a partir da migração. O nome da base de testes termina em `_test` e seu usuário precisa de `CREATEDB` para os testes isolados.
@@ -44,7 +44,7 @@ Os brincos começam em 0501 e o 0047 fica livre para a demonstração. O comando
 - `apps/api/src/modulos` contém identidade, rebanho, produção, sanidade, estoque, reprodução, documentos, relatórios e auditoria. NestJS aplica autorização global, validação estrita e tratamento de erros em `/api/v1`.
 - `apps/api/src/plataforma` contém a configuração, a conexão Drizzle e o esquema PostgreSQL. O SQL e os metadados para as próximas migrações ficam em `apps/api/drizzle`. Após alterar o esquema, gere uma migração com `npm run db:generate` e revise o SQL.
 - `apps/web/src/app` contém as rotas Angular, o cliente HTTP de sessão, os formulários reativos e as telas. A fotografia da entrada é ilustrativa e foi gerada para o projeto.
-- `infra/compose.yaml` sobe as duas instâncias com volumes e verificação de saúde.
+- `infra/compose.yaml` sobe as duas instâncias com volumes e verificação de saúde. O banco, os volumes e os cookies usam o nome interno `rebanho`. Trocar esse nome separaria uma instalação existente dos seus dados.
 - `infra/piloto` contém as imagens, a rede privada e o HTTPS do piloto. As instruções estão em [operação do piloto](docs/piloto/operacao.md).
 
 ## Contrato HTTP

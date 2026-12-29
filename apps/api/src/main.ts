@@ -22,7 +22,7 @@ async function iniciar() {
     await app.close();
     throw erro;
   }
-  console.log(`Caderno Rural ${versao} em execução.`);
+  console.log(`Linhagem ${versao} em execução.`);
 }
 iniciar().catch((erro: unknown) => {
   console.error(

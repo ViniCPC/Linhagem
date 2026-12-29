@@ -41,7 +41,7 @@ O Git ignora os arquivos de segredos. Guarde uma via deles fora do servidor.
 
 ```sh
 cp infra/piloto/exemplo.env .env.piloto && chmod 600 .env.piloto
-sudo install -d -o 1000 -g 1000 -m 700 /srv/caderno-rural/copias
+sudo install -d -o 1000 -g 1000 -m 700 /srv/linhagem/copias
 export COMPOSE_FILE=infra/piloto/compose.yaml COMPOSE_ENV_FILES=.env.piloto
 docker compose --profile operacao build
 docker compose run --rm operacao dist/api/src/cli/migrar.js
@@ -85,6 +85,8 @@ A API não inicia se faltar uma migração. Duas migrações simultâneas espera
 
 Volte apenas o aplicativo quando a versão anterior aceitar a estrutura atual. Troque `VERSAO` pelo número anterior e execute `docker compose up -d --wait app`. Não execute a migração da versão anterior.
 
+Até a 0.8.0 as imagens se chamavam `caderno-rural` e `caderno-rural-operacao`. Para voltar a ela, crie antes o nome novo com `docker tag caderno-rural:0.8.0 linhagem:0.8.0`.
+
 | Aplicativo          | Última migração própria   | Aceita também                                     |
 | ------------------- | ------------------------- | ------------------------------------------------- |
 | 0.9.0               | `0008_lote_retificacao`   | Nenhuma outra até agora                           |
@@ -121,8 +123,8 @@ Agende a cópia de madrugada e a verificação de manhã. A verificação falha 
 MAILTO=
 COMPOSE_FILE=infra/piloto/compose.yaml
 COMPOSE_ENV_FILES=.env.piloto
-15 2 * * * cd /srv/caderno-rural/projeto && docker compose --progress quiet run --rm -T operacao dist/api/src/cli/copia.js fazer >> /srv/caderno-rural/copia.log
-0 7 * * * cd /srv/caderno-rural/projeto && docker compose --progress quiet run --rm -T operacao dist/api/src/cli/copia.js verificar 26 > /dev/null
+15 2 * * * cd /srv/linhagem/projeto && docker compose --progress quiet run --rm -T operacao dist/api/src/cli/copia.js fazer >> /srv/linhagem/copia.log
+0 7 * * * cd /srv/linhagem/projeto && docker compose --progress quiet run --rm -T operacao dist/api/src/cli/copia.js verificar 26 > /dev/null
 ```
 
 Uma cópia no mesmo servidor não protege contra a perda dele. Leve uma por dia para outro equipamento, cifrada, e guarde a chave em outro lugar. As cópias trazem dados pessoais, documentos e resumos de senhas, e não são cifradas pelo comando.

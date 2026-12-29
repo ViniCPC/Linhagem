@@ -881,7 +881,7 @@ test('piloto | operador registra e vê como pedir correção; administrador conf
     await page.getByRole('heading', { name: 'Como corrigir um registro' }).waitFor();
     await page.screenshot({ path: resolve(evidencias, 'ajuda-celular.png') });
     await page.getByRole('button', { name: 'Entendi' }).click();
-    await page.getByText(/Caderno Rural · versão \d+\.\d+\.\d+/).waitFor();
+    await page.getByText(/Linhagem · versão \d+\.\d+\.\d+/).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.equal(await page.getByRole('link', { name: 'Usuários' }).count(), 0);
     await page.goto(endereco + '/auditoria');

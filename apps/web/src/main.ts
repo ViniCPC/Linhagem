@@ -61,4 +61,4 @@ bootstrapApplication(App, {
       { path: '**', redirectTo: 'rebanho' },
     ]),
   ],
-}).catch(() => console.error('Não foi possível abrir o Caderno Rural.'));
+}).catch(() => console.error('Não foi possível abrir o Linhagem.'));
