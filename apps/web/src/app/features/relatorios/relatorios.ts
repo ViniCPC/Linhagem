@@ -71,6 +71,11 @@ export class Relatorios {
     evento.preventDefault();
     void this.router.navigate([], { queryParams: lerFiltros(evento.target) });
   }
+  limpar(formulario: HTMLFormElement) {
+    formulario.reset();
+    this.visao.set('LANCAMENTOS');
+    void this.router.navigate([], { queryParams: {} });
+  }
   paginar(pagina: number) {
     void this.router.navigate([], { queryParams: { pagina }, queryParamsHandling: 'merge' });
   }

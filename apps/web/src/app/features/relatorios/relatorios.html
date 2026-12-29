@@ -17,7 +17,7 @@
       >{{a.titulo}}</a
     >}
   </nav>
-  <form class="toolbar filtros" aria-label="Filtros do relatório" (submit)="filtrar($event)">
+  <form #formulario class="toolbar filtros" aria-label="Filtros do relatório" (submit)="filtrar($event)">
     @switch(tipo()){ @case('rebanho'){
     <input
       type="search"
@@ -101,7 +101,8 @@
       <option value="todas" [selected]="filtro('situacao')==='todas'">Válidos e cancelados</option>
     </select>
     } }
-    <button class="secondary">Filtrar</button>
+    <button class="secondary">Filtrar</button
+    ><button type="button" class="text-btn" (click)="limpar(formulario)">Limpar filtros</button>
   </form>
   @if(aviso()){
   <p class="aviso" role="status">{{aviso()}}</p>
