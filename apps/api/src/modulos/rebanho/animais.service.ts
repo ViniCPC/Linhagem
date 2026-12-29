@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { Banco, violou, type Transacao } from '../../plataforma/banco';
+import { and, asc, count, eq, inArray, isNull, or } from 'drizzle-orm';
+import { Banco, contem, violou, type Transacao } from '../../plataforma/banco';
 import { falha, type Pedido } from '../../plataforma/http';
 import { dataNaFazenda } from '../../plataforma/tempo';
 import { animais, auditoria } from '../../plataforma/schema';
@@ -21,20 +21,25 @@ const recusarFuturo = (nascimento?: string | null) => {
   if (nascimentoFuturo(nascimento))
     throw falha(400, 'DATA_FUTURA', 'O nascimento não pode estar no futuro.', 'nascimento');
 };
+/** Trecho do brinco ou do nome. */
+export const buscaAnimal = (texto: string) =>
+  texto ? or(contem(animais.brinco, texto), contem(animais.nome, texto)) : undefined;
+/** Condição da busca. A lista e o relatório do rebanho usam a mesma. */
+export function filtroAnimais(q: Busca) {
+  const lactacao = q.lactacao && (q.lactacao === 'PENDENTE' ? comPendencia : emLactacao());
+  return and(
+    q.origem === 'TODAS' ? undefined : eq(animais.origem, q.origem as Animal['origem']),
+    lactacao || undefined,
+    q.situacao === 'todos' ? undefined : eq(animais.arquivado, q.situacao === 'arquivados'),
+    buscaAnimal(q.busca),
+    q.sexo === 'DESCONHECIDO' ? isNull(animais.sexo) : q.sexo ? eq(animais.sexo, q.sexo) : undefined,
+  );
+}
 @Injectable()
 export class AnimaisService {
   constructor(private readonly banco: Banco) {}
   listar(q: Busca) {
-    const lactacao = q.lactacao && (q.lactacao === 'PENDENTE' ? comPendencia : emLactacao());
-    const filtro = and(
-      q.origem === 'TODAS' ? undefined : eq(animais.origem, q.origem as Animal['origem']),
-      lactacao || undefined,
-      q.situacao === 'todos' ? undefined : eq(animais.arquivado, q.situacao === 'arquivados'),
-      q.busca
-        ? sql`(strpos(${animais.brinco},${q.busca})>0 or strpos(upper(${animais.nome}),${q.busca})>0)`
-        : undefined,
-      q.sexo === 'DESCONHECIDO' ? isNull(animais.sexo) : q.sexo ? eq(animais.sexo, q.sexo) : undefined,
-    );
+    const filtro = filtroAnimais(q);
     return this.banco.db.transaction(
       async (tx) => {
         const itens = await tx

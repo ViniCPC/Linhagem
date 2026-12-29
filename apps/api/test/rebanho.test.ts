@@ -146,3 +146,10 @@ test('animal externo fica fora da lista do rebanho e pode não ter brinco', asyn
   assert.equal((await listar()).total, antes);
   await assert.rejects(base.banco.db.insert(animais).values({ nome: 'Sem brinco' }));
 });
+test('a busca reconhece nomes acentuados em qualquer caixa', async () => {
+  await criar({ brinco: 'AC-1', nome: 'São João' });
+  for (const termo of ['são', 'SÃO', 'joão', 'ac-1']) {
+    const r = await requisitar('/animais?busca=' + encodeURIComponent(termo), 'GET', consulta);
+    assert.equal((await r.json()).total, 1, termo);
+  }
+});

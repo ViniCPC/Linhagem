@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { count, eq, or, sql } from 'drizzle-orm';
-import { Banco } from '../../plataforma/banco';
+import { Banco, contem } from '../../plataforma/banco';
 import { falha, type Pedido } from '../../plataforma/http';
 import { animais, fornecedores, touros } from '../../plataforma/schema';
 import { auditar } from '../auditoria/auditoria';
@@ -17,9 +17,7 @@ export class CatalogoService {
     private readonly animais: AnimaisService,
   ) {}
   fornecedores(q: Consulta) {
-    const onde = q.busca
-      ? sql`strpos(lower(${fornecedores.nome}), ${q.busca.toLowerCase()}) > 0`
-      : undefined;
+    const onde = q.busca ? contem(fornecedores.nome, q.busca) : undefined;
     return this.banco.db.transaction(async (tx) => {
       const itens = await tx
         .select()
@@ -50,13 +48,12 @@ export class CatalogoService {
     });
   }
   touros(q: Consulta) {
-    const texto = q.busca.toLowerCase();
     const onde = q.busca
       ? or(
-          sql`strpos(lower(${animais.nome}), ${texto}) > 0`,
-          sql`strpos(lower(${animais.brinco}), ${texto}) > 0`,
-          sql`strpos(lower(${touros.codigo}), ${texto}) > 0`,
-          sql`strpos(lower(${touros.central}), ${texto}) > 0`,
+          contem(animais.nome, q.busca),
+          contem(animais.brinco, q.busca),
+          contem(touros.codigo, q.busca),
+          contem(touros.central, q.busca),
         )
       : undefined;
     return this.banco.db.transaction(async (tx) => {
