@@ -17,6 +17,17 @@ bootstrapApplication(App, {
         loadComponent: () => import('./app/features/rebanho/rebanho').then((m) => m.Rebanho),
       },
       {
+        path: 'painel',
+        canActivate: [proteger],
+        loadComponent: () => import('./app/features/painel/painel').then((m) => m.PaginaPainel),
+      },
+      { path: 'relatorios', pathMatch: 'full', redirectTo: 'relatorios/rebanho' },
+      {
+        path: 'relatorios/:tipo',
+        canActivate: [proteger],
+        loadComponent: () => import('./app/features/relatorios/relatorios').then((m) => m.Relatorios),
+      },
+      {
         path: 'usuarios',
         canActivate: [protegerAdmin],
         loadComponent: () => import('./app/features/usuarios/usuarios').then((m) => m.Usuarios),

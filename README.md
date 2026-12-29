@@ -1,6 +1,6 @@
 # Caderno Rural · Rebanho Holandês
 
-Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. A Sprint 5 entrega o catálogo de touros, os fornecedores e o estoque de doses por lote, com extrato e estorno. A Sprint 6 entrega inseminações com baixa de dose, resultados, partos e o histórico por data do fato. O banco começa vazio.
+Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. A Sprint 5 entrega o catálogo de touros, os fornecedores e o estoque de doses por lote, com extrato e estorno. A Sprint 6 entrega inseminações com baixa de dose, resultados, partos e o histórico por data do fato. A Sprint 7 entrega documentos privados, painel, relatórios e exportação em CSV. O banco começa vazio.
 
 ## Executar a partir de uma cópia limpa
 
@@ -39,7 +39,7 @@ Os brincos começam em 0501 e o 0047 fica livre para a demonstração. O comando
 
 ## Organização
 
-- `apps/api/src/modulos` contém identidade, rebanho, produção, sanidade, estoque, reprodução e auditoria. NestJS aplica autorização global, validação estrita e tratamento de erros em `/api/v1`.
+- `apps/api/src/modulos` contém identidade, rebanho, produção, sanidade, estoque, reprodução, documentos, relatórios e auditoria. NestJS aplica autorização global, validação estrita e tratamento de erros em `/api/v1`.
 - `apps/api/src/plataforma` contém a configuração, a conexão Drizzle e o esquema PostgreSQL. O SQL e os metadados para as próximas migrações ficam em `apps/api/drizzle`. Após alterar o esquema, gere uma migração com `npm run db:generate` e revise o SQL.
 - `apps/web/src/app` contém as rotas Angular, o cliente HTTP de sessão, os formulários reativos e as telas. A fotografia da entrada é ilustrativa e foi gerada para o projeto.
 - `infra/compose.yaml` sobe as duas instâncias com volumes e verificação de saúde.
@@ -211,11 +211,54 @@ Registro histórico. Não mexe no estoque, e `data` e `touroId` podem ser nulos.
 
 A cria só recebe pai quando `paiConfirmado` é verdadeiro e a inseminação tem touro conhecido. O sistema não deduz prenhez nem paternidade. As regras estão em [inseminações e partos](docs/decisoes/inseminacoes-e-partos.md).
 
+## Documentos e relatórios
+
+O manual pede arquivos privados e totais que a equipe possa comparar com as anotações. A tela **Painel** mostra seis totais, cada um com definição, data e um atalho para os registros que o formam. A tela **Relatórios** lista esses registros com filtros e exporta o CSV. Os documentos ficam na ficha do animal e na página do lote.
+
+| Método    | Rota                    | Resultado                                                                                           |
+| --------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+| GET, POST | /documentos             | ADMIN e OPERADOR listam por animalId ou loteId ou enviam um arquivo. O nome vai em `nome`           |
+| GET       | /documentos/:id/arquivo | ADMIN e OPERADOR baixam o original como anexo                                                       |
+| GET       | /painel                 | Totais atuais e medições de `de` a `ate`                                                            |
+| GET       | /relatorios/:tipo       | Lista paginada, colunas e totais de rebanho, leite, estoque ou reproducao                           |
+| GET       | /relatorios/:tipo/csv   | ADMIN exporta todas as linhas do filtro. O total vai em `X-Total-Linhas` e a ação fica na auditoria |
+
+Envio de um documento. O corpo é o próprio arquivo.
+
+```http
+POST /api/v1/documentos?animalId=33c5f255-9024-4088-a4e6-c0f438888f1d&nome=laudo.pdf
+Content-Type: application/octet-stream
+
+(conteúdo do arquivo)
+```
+
+Resposta a um arquivo de outro formato com a extensão trocada, HTTP 400.
+
+```json
+{
+  "codigo": "CONTEUDO_DIVERGENTE",
+  "mensagem": "O conteúdo não corresponde à extensão do arquivo.",
+  "campo": "arquivo",
+  "requisicaoId": "2f1ab0c5-7a55-4f0e-9f35-0f6f4d1f0f5e"
+}
+```
+
+Filtros de cada relatório. Um filtro de outro tipo é recusado.
+
+| Tipo       | Filtros                                                                               |
+| ---------- | ------------------------------------------------------------------------------------- |
+| rebanho    | Os mesmos de `/animais`: busca, situacao, sexo, lactacao, origem e ordenar            |
+| leite      | visao (`LANCAMENTOS`, `ANIMAIS` ou `TANQUE`), de, ate, busca e, em `ANIMAIS`, medicao |
+| estoque    | touroId, fornecedorId, disponivel e divergente                                        |
+| reproducao | de, ate, evento, matrizId e situacao (`validas`, `canceladas` ou `todas`)             |
+
+Os anexos ficam em `.local/arquivos` ou na pasta indicada em `ARQUIVOS_DIR`. Se o projeto estiver em uma pasta sincronizada, como o OneDrive, aponte `ARQUIVOS_DIR` para fora dela. Sem isso, os documentos vão para a nuvem. As definições dos totais estão em [documentos e relatórios](docs/decisoes/documentos-e-relatorios.md).
+
 ## Sessões e operação
 
 As senhas usam Argon2id. O servidor guarda o resumo do identificador aleatório da sessão. O prazo é de 30 minutos sem requisições autenticadas e de 8 horas desde a entrada. Alterações de perfil, bloqueio e logout invalidam a sessão no servidor. O limite de entrada usa janelas de 15 minutos, com 10 tentativas por conta e 40 por IP da conexão. Ajuste esses valores após observar o uso na fazenda. A aplicação grava autor, instante, entidade, ação e motivo. A tela lembra o e-mail somente quando solicitado.
 
-Para servir em produção, publique o conteúdo de `dist/web/browser` e encaminhe `/api` à API pela mesma origem HTTPS. Direcione as rotas de navegação ao `index.html`. Configure `NODE_ENV=production` e `APP_ORIGIN` antes de iniciar `node dist/api/src/main.js`. O cookie de produção usa `Secure`, `HttpOnly`, `SameSite=Lax` e o prefixo `__Host-`. Neste arranjo com proxy o limite por IP pode ser compartilhado, pois considera o endereço da conexão à API.
+Para servir em produção, publique o conteúdo de `dist/web/browser` e encaminhe `/api` à API pela mesma origem HTTPS. Direcione as rotas de navegação ao `index.html`. Configure `NODE_ENV=production`, `APP_ORIGIN` e `ARQUIVOS_DIR` antes de iniciar `node dist/api/src/main.js`. O cookie de produção usa `Secure`, `HttpOnly`, `SameSite=Lax` e o prefixo `__Host-`. Neste arranjo com proxy o limite por IP pode ser compartilhado, pois considera o endereço da conexão à API.
 
 ## Verificação
 
@@ -232,4 +275,6 @@ Cada suíte cria e encerra sua própria base em um servidor de teste. Os testes 
 
 A suíte do rebanho cobre zeros à esquerda, duplicação, edição simultânea, arquivamento e as cargas de 10 e 200 fichas. As suítes de importação e genealogia cobrem arquivos inválidos, confirmações simultâneas, prévia expirada e ciclos com três ou mais gerações. As suítes de produção e sanidade cobrem intervalos, totais, lacunas, duplicidade por dia e correção simultânea. A suíte de estoque disputa a última dose com conexões reais, repete envios e compara o saldo com a soma dos movimentos. A suíte de reprodução derruba a conexão depois da baixa, perde a resposta de um envio e cancela eventos com e sem devolução.
 
-As próximas sprints do manual cobrem documentos, relatórios e recuperação de cópias. As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.
+A suíte de documentos envia arquivos disfarçados, grandes, interrompidos e repetidos. A suíte de relatórios compara o painel, a tela e o CSV com contas feitas à mão.
+
+A próxima sprint do manual cobre o piloto e a recuperação de cópias. As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.

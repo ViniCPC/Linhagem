@@ -166,7 +166,10 @@
     </div>
     } }@else{
     <p role="status">Carregando extrato…</p>
-    } @if(l.correcoes.length){
+    }
+    <h2>Documentos</h2>
+    <app-documentos [loteId]="l.id" />
+    @if(l.correcoes.length){
     <h2>Correções dos dados</h2>
     @for(c of l.correcoes;track c.instante){
     <article class="evento">

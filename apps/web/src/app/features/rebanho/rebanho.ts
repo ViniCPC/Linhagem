@@ -14,11 +14,12 @@ import { firstValueFrom } from 'rxjs';
 import { api, mensagem, perfisNomes, Sessao } from '../../core/sessao';
 import { Icon } from '../../shared/icon';
 import { DatePipe } from '@angular/common';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formatarDia, formatarInstante, hoje } from '../../shared/medidas';
 import { Lactacoes } from '../producao/lactacoes';
 import { Medicoes } from '../producao/medicoes';
+import { Documentos } from '../documentos/documentos';
 import { Reproducao } from '../reproducao/reproducao';
 import { Ocorrencias } from '../sanidade/ocorrencias';
 import { rotulo, type Animal, type Lista } from './animal';
@@ -50,7 +51,18 @@ const titulos: Record<Modo, string> = {
   reativar: 'Reativar ficha',
 };
 @Component({
-  imports: [ReactiveFormsModule, Icon, DatePipe, Filiacao, Lactacoes, Medicoes, Ocorrencias, Reproducao],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    Icon,
+    DatePipe,
+    Documentos,
+    Filiacao,
+    Lactacoes,
+    Medicoes,
+    Ocorrencias,
+    Reproducao,
+  ],
   templateUrl: './rebanho.html',
 })
 export class Rebanho {

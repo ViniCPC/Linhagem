@@ -1,0 +1,172 @@
+<main class="workspace">
+  <div class="page-head">
+    <div>
+      <p class="kicker">Listas e totais</p>
+      <h1>Relatórios</h1>
+    </div>
+    @if(admin()&&relatorio.hasValue()){
+    <button class="primary" [disabled]="exportando()" (click)="exportar(relatorio.value())">
+      {{exportando()?'Gerando…':'Exportar CSV'}}
+    </button>
+    }
+  </div>
+  <nav class="abas" aria-label="Tipos de relatório">
+    @for(a of abas;track a.tipo){<a
+      [routerLink]="['/relatorios',a.tipo]"
+      [attr.aria-current]="tipo()===a.tipo?'page':null"
+      >{{a.titulo}}</a
+    >}
+  </nav>
+  <form class="toolbar filtros" aria-label="Filtros do relatório" (submit)="filtrar($event)">
+    @switch(tipo()){ @case('rebanho'){
+    <input
+      type="search"
+      name="busca"
+      aria-label="Brinco ou nome"
+      placeholder="Brinco ou nome"
+      maxlength="120"
+      [value]="filtro('busca')"
+    />
+    <select name="situacao" aria-label="Situação">
+      <option value="ativos" [selected]="filtro('situacao')==='ativos'">Ativos</option>
+      <option value="arquivados" [selected]="filtro('situacao')==='arquivados'">Arquivados</option>
+      <option value="todos" [selected]="filtro('situacao')==='todos'">Ativos e arquivados</option>
+    </select>
+    <select name="sexo" aria-label="Sexo">
+      <option value="">Todos os sexos</option>
+      <option value="F" [selected]="filtro('sexo')==='F'">Fêmeas</option>
+      <option value="M" [selected]="filtro('sexo')==='M'">Machos</option>
+      <option value="DESCONHECIDO" [selected]="filtro('sexo')==='DESCONHECIDO'">Não informado</option>
+    </select>
+    <select name="lactacao" aria-label="Lactação">
+      <option value="">Toda lactação</option>
+      <option value="DOCUMENTADA" [selected]="filtro('lactacao')==='DOCUMENTADA'">Em lactação</option>
+      <option value="PENDENTE" [selected]="filtro('lactacao')==='PENDENTE'">A confirmar</option>
+    </select>
+    } @case('leite'){
+    <select #campoVisao name="visao" aria-label="Medida" (change)="visao.set(campoVisao.value)">
+      <option value="LANCAMENTOS" [selected]="visao()==='LANCAMENTOS'">Lançamentos por animal</option>
+      <option value="ANIMAIS" [selected]="visao()==='ANIMAIS'">Resumo por animal</option>
+      <option value="TANQUE" [selected]="visao()==='TANQUE'">Leituras do tanque</option>
+    </select>
+    <label>De <input type="date" name="de" [value]="filtro('de')" [max]="hoje" /></label>
+    <label>até <input type="date" name="ate" [value]="filtro('ate')" [max]="hoje" /></label>
+    @if(visao()!=='TANQUE'){
+    <input
+      type="search"
+      name="busca"
+      aria-label="Brinco ou nome"
+      placeholder="Brinco ou nome"
+      maxlength="120"
+      [value]="filtro('busca')"
+    />
+    } @if(visao()==='ANIMAIS'){
+    <select name="medicao" aria-label="Medição">
+      <option value="">Com e sem medição</option>
+      <option value="COM_DADO" [selected]="filtro('medicao')==='COM_DADO'">Com medição</option>
+      <option value="SEM_DADO" [selected]="filtro('medicao')==='SEM_DADO'">Sem medição</option>
+    </select>
+    } } @case('estoque'){
+    <select name="touroId" aria-label="Touro">
+      <option value="">Todos os touros</option>
+      @if(touros.hasValue()){@for(t of touros.value();track t.id){
+      <option [value]="t.id" [selected]="t.id===filtro('touroId')">{{rotulo(t)}} · {{t.codigo}}</option>
+      }}
+    </select>
+    <select name="fornecedorId" aria-label="Fornecedor">
+      <option value="">Todos os fornecedores</option>
+      @if(fornecedores.hasValue()){@for(f of fornecedores.value();track f.id){
+      <option [value]="f.id" [selected]="f.id===filtro('fornecedorId')">{{f.nome}}</option>
+      }}
+    </select>
+    <label class="check"
+      ><input type="checkbox" name="disponivel" value="true" [checked]="filtro('disponivel')==='true'" />
+      Somente com doses</label
+    >
+    <label class="check"
+      ><input type="checkbox" name="divergente" value="true" [checked]="filtro('divergente')==='true'" />
+      Somente divergentes</label
+    >
+    } @case('reproducao'){
+    <label>De <input type="date" name="de" [value]="filtro('de')" [max]="hoje" /></label>
+    <label>até <input type="date" name="ate" [value]="filtro('ate')" [max]="hoje" /></label>
+    <select name="evento" aria-label="Evento">
+      <option value="">Inseminações e partos</option>
+      <option value="INSEMINACAO" [selected]="filtro('evento')==='INSEMINACAO'">Inseminações</option>
+      <option value="PARTO" [selected]="filtro('evento')==='PARTO'">Partos</option>
+    </select>
+    <select name="situacao" aria-label="Situação">
+      <option value="validas" [selected]="filtro('situacao')==='validas'">Válidos</option>
+      <option value="canceladas" [selected]="filtro('situacao')==='canceladas'">Cancelados</option>
+      <option value="todas" [selected]="filtro('situacao')==='todas'">Válidos e cancelados</option>
+    </select>
+    } }
+    <button class="secondary">Filtrar</button>
+  </form>
+  @if(aviso()){
+  <p class="aviso" role="status">{{aviso()}}</p>
+  } @if(falha()){
+  <p class="alerta" role="alert">{{falha()}}</p>
+  } @if(relatorio.error()){
+  <div role="alert" class="alerta">
+    {{mensagem(relatorio.error())}}
+    <button class="text-btn" (click)="relatorio.reload()">Tentar novamente</button>
+  </div>
+  }@else if(relatorio.hasValue()){ @let r=relatorio.value();
+  <dl class="totais-relatorio" aria-label="Totais do filtro">
+    <div>
+      <dt>Registros</dt>
+      <dd>{{inteiro(r.total)}}</dd>
+    </div>
+    @for(t of r.totais;track t.campo){
+    <div>
+      <dt>{{t.titulo}}</dt>
+      <dd>{{valor(t.valor,t.tipo)}}</dd>
+    </div>
+    }
+  </dl>
+  <p class="base">
+    Consulta de {{dia(r.referencia)}} @if(tipo()==='leite'){· Período de {{dia(r.filtros['de'])}} a
+    {{dia(r.filtros['ate'])}}} @if(tipo()==='reproducao'&&(r.filtros['de']||r.filtros['ate'])){·
+    Registros sem data ficam fora do período}
+  </p>
+  @if(r.itens.length){
+  <div class="table-scroll">
+    <table class="relatorio">
+      <thead>
+        <tr>
+          @for(c of r.colunas;track c.campo){
+          <th [class.numero]="c.tipo!=='TEXTO'&&c.tipo!=='DATA'">{{c.titulo}}</th>
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @for(linha of r.itens;track $index){ @let d=destino(linha);
+        <tr>
+          @for(c of r.colunas;track c.campo){
+          <td [class.numero]="c.tipo!=='TEXTO'&&c.tipo!=='DATA'" [class.ausente]="linha[c.campo]===null">
+            @if(d&&identificador(c.campo)){<a class="elo" [routerLink]="d.rota" [queryParams]="d.filtros"
+              >{{linha[c.campo]??'Sem brinco'}}</a
+            >}@else{{{valor(linha[c.campo],c.tipo)}}}
+          </td>
+          }
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if(r.total>r.limite){
+  <div class="paginas">
+    <span>Página {{r.pagina}} de {{inteiro(teto(r.total/r.limite))}}</span>
+    <button [disabled]="r.pagina===1" (click)="paginar(r.pagina-1)">Anterior</button>
+    <button [disabled]="r.pagina*r.limite>=r.total" (click)="paginar(r.pagina+1)">Próxima</button>
+  </div>
+  } }@else{
+  <div class="vazio">
+    <h2>Nenhum registro neste filtro</h2>
+    <p>Confira o período e os demais filtros.</p>
+  </div>
+  } }@else{
+  <p role="status" class="aviso">Consultando registros…</p>
+  }
+</main>

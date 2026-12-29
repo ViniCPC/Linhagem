@@ -1,0 +1,60 @@
+@if(!permitido()){
+<p class="ausente">Seu perfil não acessa documentos anexados.</p>
+}@else{ @if(documentos.error()){
+<p role="alert" class="alerta">
+  {{mensagem(documentos.error())}}
+  <button class="text-btn" (click)="documentos.reload()">Tentar novamente</button>
+</p>
+}@else if(documentos.hasValue()){ @let r=documentos.value();
+<ul class="documentos" aria-label="Documentos">
+  @for(d of r.itens;track d.id){
+  <li>
+    <span
+      >{{d.nome}}<small
+        >{{formatos[d.tipo]}} · {{tamanho(d.tamanho)}} · {{quando(d.criadoEm)}} · {{d.autor}}</small
+      ></span
+    >
+    <button
+      class="text-btn"
+      [attr.aria-label]="'Baixar '+d.nome"
+      [disabled]="baixando()===d.id"
+      (click)="abrir(d)"
+    >
+      {{baixando()===d.id?'Baixando…':'Baixar'}}
+    </button>
+  </li>
+  }@empty{
+  <li class="ausente">Nenhum documento anexado.</li>
+  }
+</ul>
+@if(r.total>r.limite){
+<div class="paginas">
+  <button [disabled]="pagina()===1" (click)="pagina.set(pagina()-1)">Anterior</button
+  ><span>{{pagina()}}</span
+  ><button [disabled]="pagina()*r.limite>=r.total" (click)="pagina.set(pagina()+1)">Próxima</button>
+</div>
+} }@else{
+<p role="status">Carregando documentos…</p>
+} @if(aviso()){
+<p class="aviso" role="status">{{aviso()}}</p>
+} @if(falha();as f){
+<div class="alerta" role="alert">
+  {{f.texto}} @if(f.arquivo;as arquivo){
+  <button class="text-btn" (click)="enviar(arquivo)">Tentar novamente</button>
+  }
+</div>
+}
+<label class="secondary anexar" [class.ocupado]="enviando()!==null">
+  {{enviando()??'Anexar documento'}}
+  <input
+    #campo
+    class="sr"
+    type="file"
+    accept=".pdf,.jpg,.jpeg,.png"
+    aria-label="Anexar documento"
+    [disabled]="enviando()!==null"
+    (change)="escolher(campo)"
+  />
+</label>
+<p class="nota">PDF, JPEG ou PNG de até 10 MB.</p>
+}

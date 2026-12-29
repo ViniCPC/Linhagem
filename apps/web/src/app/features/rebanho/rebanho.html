@@ -106,6 +106,11 @@
   }
   <div class="paginas">
     <span>{{dados.total}} {{dados.total===1?'animal':'animais'}}</span
+    ><a
+      class="elo"
+      routerLink="/relatorios/rebanho"
+      [queryParams]="{busca:busca()||null,situacao:situacao(),sexo:sexo()||null,lactacao:lactacao()||null}"
+      >Ver relatório</a
     ><button [disabled]="pagina()===1" (click)="pagina.set(pagina()-1)">Anterior</button
     ><span>{{pagina()}}</span
     ><button [disabled]="pagina()*dados.limite>=dados.total" (click)="pagina.set(pagina()+1)">
@@ -187,6 +192,8 @@
     [podeEditar]="sessao.usuario()?.perfil==='ADMIN'"
     (atualizada)="receberFiliacao($event)"
   />
+  <h3>Documentos</h3>
+  <app-documentos [animalId]="a.id" />
   <h3>Histórico</h3>
   @if(eventos.error()){
   <p role="alert">

@@ -114,7 +114,8 @@ input {
 }
 .topbar nav {
   display: flex;
-  gap: 22px;
+  flex-wrap: wrap;
+  gap: 0 22px;
 }
 .topbar nav a {
   font-size: 0.9rem;
@@ -753,6 +754,134 @@ textarea:focus-visible {
 .pendente .stack {
   margin-top: 12px;
 }
+.documentos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.documentos li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.documentos small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.anexar {
+  position: relative;
+  margin: 6px 0;
+  cursor: pointer;
+}
+.anexar:focus-within {
+  outline: 3px solid #a77e37;
+  outline-offset: 3px;
+}
+.anexar.ocupado {
+  opacity: 0.7;
+  cursor: default;
+}
+.filtros {
+  flex-wrap: wrap;
+}
+.filtros > label:not(.check) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.87rem;
+}
+.filtros input:not([type='checkbox']) {
+  border: 1px solid #c3cabc;
+  background: #fffefa;
+  color: var(--ink);
+  padding: 10px;
+  border-radius: 6px;
+  min-height: 42px;
+}
+.cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
+}
+.cartao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 20px;
+}
+.cartao h2 {
+  font:
+    600 0.95rem/1.3 'Segoe UI',
+    Arial,
+    sans-serif;
+  letter-spacing: 0;
+}
+.medida {
+  min-height: 3rem;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: var(--muted);
+}
+.medida strong {
+  font: 400 2.6rem/1.1 var(--serif);
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.medida .ausente {
+  font-size: 1.2rem;
+}
+.cartao dl {
+  width: 100%;
+  grid-template-columns: 1fr auto;
+  gap: 5px 12px;
+  margin: 0;
+  font-size: 0.86rem;
+}
+.cartao .nota {
+  font-size: 0.86rem;
+}
+.cartao .elo {
+  margin-top: auto;
+  padding: 6px 0;
+}
+.base {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.totais-relatorio {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0 0 12px;
+}
+.totais-relatorio dt {
+  font-size: 0.8rem;
+}
+.totais-relatorio dd {
+  font-size: 1.35rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.table-scroll:has(.relatorio) {
+  margin-top: 14px;
+}
+.relatorio th {
+  white-space: nowrap;
+}
+.relatorio td {
+  max-width: 260px;
+  overflow-wrap: break-word;
+}
 .resumo-lactacao {
   margin-bottom: 18px;
 }
@@ -1024,7 +1153,8 @@ dialog p {
   dialog {
     padding: 22px;
   }
-  dialog .abas button {
+  dialog .abas button,
+  .workspace .abas a {
     padding-inline: 9px;
   }
   .so-largo {

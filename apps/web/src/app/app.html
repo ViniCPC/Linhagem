@@ -5,12 +5,12 @@
     >
     @if(sessao.usuario();as u){
     <nav aria-label="Navegação">
-      <a routerLink="/rebanho" routerLinkActive="selecionada">Rebanho</a
+      <a routerLink="/painel" routerLinkActive="selecionada">Painel</a
+      ><a routerLink="/rebanho" routerLinkActive="selecionada">Rebanho</a
       ><a routerLink="/tanque" routerLinkActive="selecionada">Tanque</a
-      ><a routerLink="/estoque" routerLinkActive="selecionada">Estoque</a>@if(u.perfil==='ADMIN'){<a
-        routerLink="/importacao"
-        routerLinkActive="selecionada"
-        >Importar</a
+      ><a routerLink="/estoque" routerLinkActive="selecionada">Estoque</a
+      ><a routerLink="/relatorios" routerLinkActive="selecionada">Relatórios</a
+      >@if(u.perfil==='ADMIN'){<a routerLink="/importacao" routerLinkActive="selecionada">Importar</a
       ><a routerLink="/usuarios" routerLinkActive="selecionada">Usuários</a>}
     </nav>
     <button class="header-action" [disabled]="saindo()" (click)="sair()">

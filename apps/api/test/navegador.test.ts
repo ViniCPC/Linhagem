@@ -2,9 +2,10 @@ import 'reflect-metadata';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createServer, type AddressInfo } from 'node:net';
+import { desc, eq } from 'drizzle-orm';
 import type { Express } from 'express';
 import { chromium, type Browser } from 'playwright';
 import type { criarApp } from '../src/app';
@@ -51,6 +52,8 @@ before(async () => {
       '/entrar',
       '/rebanho',
       '/usuarios',
+      '/painel',
+      '/relatorios/:tipo',
       '/tanque',
       '/importacao',
       '/importacao/:id',
@@ -624,7 +627,15 @@ test('reprodução | dose única enviada duas vezes, histórico, parto e cancela
     await parto.getByRole('button', { name: 'Cancelar parto' }).click();
     await page.getByLabel('Motivo do cancelamento').fill('Mãe trocada');
     await page.getByRole('button', { name: 'Confirmar cancelamento' }).click();
-    await page.getByText('Parto cancelado.').waitFor();
+    await page
+      .getByText('Parto cancelado.')
+      .waitFor()
+      .catch(async (erro) => {
+        // Falhou uma vez sem causa conhecida. Guarda o estado da tela se voltar a ocorrer.
+        console.log(await page.locator('dialog[open]').innerText());
+        await page.screenshot({ path: resolve(evidencias, 'falha-parto-celular.png'), fullPage: true });
+        throw erro;
+      });
     await atual.getByRole('button', { name: 'Cancelar inseminação' }).click();
     await page.getByLabel('Não. A dose volta ao lote').check();
     await page.getByLabel('Motivo do cancelamento').fill('Brinco trocado');
@@ -640,6 +651,172 @@ test('reprodução | dose única enviada duas vezes, histórico, parto e cancela
   } finally {
     await ctx.close();
   }
+});
+test('relatórios | painel até a lista e o CSV, anexo com nova tentativa e perfil CONSULTA', async () => {
+  const { usuarios, animais, producoes, auditoria } = await import('../src/plataforma/schema.js');
+  const { senhaHash } = await import('../src/modulos/identidade/tokens.js');
+  const { dataNaFazenda, somarDias } = await import('../src/plataforma/tempo.js');
+  const { db, pool } = base.banco;
+  const [{ id: autorId }] = await db
+    .insert(usuarios)
+    .values({
+      nome: 'Consulta de teste',
+      email: 'consulta@example.test',
+      perfil: 'CONSULTA',
+      senhaHash: await senhaHash(senha),
+    })
+    .returning();
+  const [ficha] = await db
+    .insert(animais)
+    .values([
+      { brinco: '0071', nome: 'Relatório; "um"', sexo: 'F' as const },
+      ...Array.from({ length: 30 }, (_, i) => ({ brinco: 'R' + (100 + i), sexo: 'F' as const })),
+    ])
+    .returning();
+  await db.insert(producoes).values({
+    animalId: ficha.id,
+    data: somarDias(dataNaFazenda(), -2),
+    litros: '21.50',
+    origem: 'Caderno',
+    autorId,
+  });
+  const contar = async (consulta: string) => (await pool.query(consulta)).rows[0].n as number;
+  const ativos = await contar(
+    "select count(*)::int n from animais where origem='REBANHO' and not arquivado",
+  );
+  const erros: string[] = [];
+  const abrir = async (conta: string, opcoes: Parameters<Browser['newContext']>[0]) => {
+    const ctx = await browser.newContext({ locale: 'pt-BR', ...opcoes });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(8000);
+    page.on('pageerror', (e) => erros.push(e.message));
+    await page.goto(endereco);
+    await page.getByLabel('E-mail', { exact: true }).fill(conta);
+    await page.getByLabel('Senha', { exact: true }).fill(senha);
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.waitForURL('**/rebanho');
+    return { ctx, page };
+  };
+  const { ctx, page } = await abrir(email, { viewport: { width: 1280, height: 900 } });
+  try {
+    await page.getByRole('link', { name: 'Painel' }).click();
+    const cartao = page.getByRole('article', { name: 'Animais ativos' });
+    await cartao.locator('.medida strong').waitFor();
+    assert.equal(await cartao.locator('.medida strong').innerText(), String(ativos));
+    await page.screenshot({ path: resolve(evidencias, 'painel-computador.png'), fullPage: true });
+    // A mesma contagem no cartão, na lista e no arquivo.
+    await cartao.getByRole('link', { name: 'Ver registros de Animais ativos' }).click();
+    const totais = page.locator('.totais-relatorio');
+    await totais.waitFor();
+    assert.match(await totais.innerText(), new RegExp('Registros\\s+' + ativos + '\\s'));
+    await page.getByText('Página 1 de 2').waitFor();
+    await page.screenshot({ path: resolve(evidencias, 'relatorio-computador.png'), fullPage: true });
+    const [arquivo] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Exportar CSV' }).click(),
+    ]);
+    await page.getByText(`Arquivo gerado com ${ativos} linhas.`).waitFor();
+    assert.match(arquivo.suggestedFilename(), /^relatorio-rebanho-\d{4}-\d\d-\d\d\.csv$/);
+    const linhas = (await readFile(await arquivo.path(), 'utf8')).trimEnd().split('\r\n');
+    assert.equal(linhas.length - 1, ativos);
+    assert.ok(linhas.some((l) => l.startsWith('0071;"Relatório; ""um""";Fêmea')));
+    const [registro] = await db
+      .select()
+      .from(auditoria)
+      .where(eq(auditoria.acao, 'EXPORTACAO'))
+      .orderBy(desc(auditoria.instante))
+      .limit(1);
+    assert.equal(registro.detalhes?.linhas, ativos);
+    await page.getByRole('button', { name: 'Próxima' }).click();
+    await page.getByText('Página 2 de 2').waitFor();
+    // O filtro fica no endereço e sobrevive ao recarregar.
+    await page.getByRole('link', { name: 'Leite', exact: true }).click();
+    await page.getByLabel('Medida').selectOption('ANIMAIS');
+    await page.getByLabel('Medição').selectOption('SEM_DADO');
+    await page.getByLabel('Brinco ou nome').fill('r10');
+    await page.getByRole('button', { name: 'Filtrar' }).click();
+    await page.getByRole('cell', { name: 'Sem medição' }).first().waitFor();
+    assert.match(await totais.innerText(), /Animais sem medição\s+10/);
+    assert.match(await totais.innerText(), /Leite individual\s+Sem medição/);
+    await page.reload();
+    await page.getByRole('cell', { name: 'Sem medição' }).first().waitFor();
+    assert.equal(await page.getByLabel('Brinco ou nome').inputValue(), 'r10');
+    // Falha ao consultar e nova tentativa.
+    await page.route('**/api/v1/relatorios/estoque*', (r) => r.abort(), { times: 1 });
+    await page.getByRole('navigation', { name: 'Tipos de relatório' }).getByText('Estoque').click();
+    await page.getByRole('alert').getByRole('button', { name: 'Tentar novamente' }).click();
+    await totais.waitFor();
+  } finally {
+    await ctx.close();
+  }
+  const pdf = Buffer.from('%PDF-1.4\n% Laudo fictício\n%%EOF\n');
+  const campo = await abrir('campo@example.test', {
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    const { page } = campo;
+    await page.goto(endereco + '/rebanho?ficha=' + ficha.id);
+    await page.getByText('Nenhum documento anexado.').waitFor();
+    const anexar = page.getByLabel('Anexar documento');
+    await anexar.setInputFiles({
+      name: 'falso.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('<html>'),
+    });
+    await page.getByRole('alert').filter({ hasText: 'não corresponde à extensão' }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Tentar novamente' }).count(), 0);
+    // A rede cai no envio. A tela mantém o arquivo para repetir.
+    await page.route('**/api/v1/documentos?*', (r) => r.abort(), { times: 1 });
+    await anexar.setInputFiles({ name: 'laudo.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await page.getByRole('alert').filter({ hasText: 'laudo.pdf não foi confirmado.' }).waitFor();
+    await page.getByRole('button', { name: 'Tentar novamente' }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: resolve(evidencias, 'documentos-falha-celular.png') });
+    await page.getByRole('button', { name: 'Tentar novamente' }).click();
+    await page.getByText('laudo.pdf foi anexado.').waitFor();
+    const [baixado] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Baixar laudo.pdf' }).click(),
+    ]);
+    assert.equal(baixado.suggestedFilename(), 'laudo.pdf');
+    assert.deepEqual(await readFile(await baixado.path()), pdf);
+    await page.screenshot({ path: resolve(evidencias, 'documentos-celular.png') });
+    for (const rota of ['/painel', '/relatorios/reproducao', '/relatorios/leite']) {
+      await page.goto(endereco + rota);
+      await page.locator(rota === '/painel' ? '.cartoes' : '.totais-relatorio').waitFor();
+      const [largura, visivel] = await page.evaluate(() => [
+        document.documentElement.scrollWidth,
+        document.documentElement.clientWidth,
+      ]);
+      assert.ok(largura <= visivel, rota);
+      await page.screenshot({
+        path: resolve(evidencias, rota.slice(1).replace('/', '-') + '-celular.png'),
+        fullPage: true,
+      });
+    }
+    assert.equal(await page.getByRole('button', { name: 'Exportar CSV' }).count(), 0);
+  } finally {
+    await campo.ctx.close();
+  }
+  const leitor = await abrir('consulta@example.test', { viewport: { width: 1280, height: 900 } });
+  try {
+    const { page } = leitor;
+    await page.goto(endereco + '/rebanho?ficha=' + ficha.id);
+    await page.getByText('Seu perfil não acessa documentos anexados.').waitFor();
+    assert.equal(await page.getByLabel('Anexar documento').count(), 0);
+    // Mesmo com o identificador em mãos, o endereço direto é negado.
+    const { rows } = await pool.query('select id from documentos where animal_id = $1', [ficha.id]);
+    const direto = await page.request.get(`${endereco}/api/v1/documentos/${rows[0].id}/arquivo`);
+    assert.equal(direto.status(), 403);
+    assert.ok(!(await direto.text()).includes('laudo'));
+    await page.getByRole('button', { name: 'Fechar ficha' }).click();
+    await page.getByRole('link', { name: 'Painel' }).click();
+    await page.getByRole('article', { name: 'Animais ativos' }).waitFor();
+  } finally {
+    await leitor.ctx.close();
+  }
+  assert.deepEqual(erros, []);
 });
 test('celular | consulta por brinco, permissão e sessão expirada', async () => {
   const ctx = await browser.newContext({

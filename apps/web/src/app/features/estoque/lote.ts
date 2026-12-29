@@ -9,6 +9,7 @@ import { Icon } from '../../shared/icon';
 import { Intencao, respondeu, semResposta } from '../../shared/intencao';
 import { formatarDoses, formatarInstante, lerDoses } from '../../shared/medidas';
 import { rotulo, type Lista } from '../rebanho/animal';
+import { Documentos } from '../documentos/documentos';
 import { LoteForm } from './lote-form';
 import {
   descreverCusto,
@@ -19,7 +20,7 @@ import {
 } from './tipos';
 type Operacao = 'lancar' | 'estornar' | 'conciliar';
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, Icon, LoteForm],
+  imports: [ReactiveFormsModule, RouterLink, Icon, Documentos, LoteForm],
   templateUrl: './lote.html',
 })
 export class PaginaLote {

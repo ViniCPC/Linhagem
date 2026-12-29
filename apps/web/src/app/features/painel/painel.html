@@ -1,0 +1,57 @@
+<main class="workspace">
+  <div class="page-head">
+    <div>
+      <p class="kicker">Situação da fazenda</p>
+      <h1>Painel</h1>
+    </div>
+  </div>
+  <form class="toolbar filtros" aria-label="Período das medições" (submit)="filtrar($event)">
+    <label>De <input type="date" name="de" [value]="de()" [max]="hoje" /></label>
+    <label>até <input type="date" name="ate" [value]="ate()" [max]="hoje" /></label>
+    <button class="secondary">Aplicar período</button>
+  </form>
+  @if(painel.error()){
+  <div role="alert" class="alerta">
+    {{mensagem(painel.error())}}
+    <button class="text-btn" (click)="painel.reload()">Tentar novamente</button>
+  </div>
+  }@else if(painel.hasValue()){
+  <div class="cartoes">
+    @for(c of painel.value().cartoes;track c.codigo){
+    <article class="cartao" [attr.aria-labelledby]="c.codigo">
+      <h2 [id]="c.codigo">{{c.titulo}}</h2>
+      <p class="medida">
+        @if(c.valor===null){<span class="ausente">Sem medição</span>}@else{<strong
+          >{{valor(c.valor,c.tipo)}}</strong
+        >
+        @if(c.tipo!=='LITROS'){{{c.unidade}}} }
+      </p>
+      @if(c.cobertura.length){
+      <dl>
+        @for(x of c.cobertura;track x.campo){
+        <dt>{{x.titulo}}</dt>
+        <dd class="numero" [class.erro-campo]="x.campo==='divergentes'&&x.valor!==0">
+          {{valor(x.valor,x.tipo)}}
+        </dd>
+        }
+      </dl>
+      }
+      <p class="nota">{{c.definicao}}</p>
+      <p class="base">
+        @if(c.periodo;as p){{{dia(p.de)}} a {{dia(p.ate)}}, {{p.dias}} {{p.dias===1?'dia':'dias'}}}
+        @if(c.referencia;as r){Em {{dia(r)}}}
+      </p>
+      <a
+        class="elo"
+        [routerLink]="['/relatorios',c.registros.tipo]"
+        [queryParams]="c.registros.filtros"
+        [attr.aria-label]="'Ver registros de '+c.titulo"
+        >Ver registros</a
+      >
+    </article>
+    }
+  </div>
+  }@else{
+  <p role="status" class="aviso">Calculando totais…</p>
+  }
+</main>

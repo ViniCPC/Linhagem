@@ -66,7 +66,13 @@
   </div>
   }@else if(lotes.hasValue()){ @let r=lotes.value(); @if(r.itens.length){
   <p class="totais" role="status">
-    <strong>{{doses(r.doses)}}</strong> em {{r.total}} {{r.total===1?'lote':'lotes'}}
+    <strong>{{doses(r.doses)}}</strong> em {{r.total}} {{r.total===1?'lote':'lotes'}} ·
+    <a
+      class="elo"
+      routerLink="/relatorios/estoque"
+      [queryParams]="{touroId:touroId()||null,fornecedorId:fornecedorId()||null,disponivel:disponivel()||null}"
+      >Ver relatório</a
+    >
   </p>
   <div class="table-scroll">
     <table>
