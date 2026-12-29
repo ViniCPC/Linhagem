@@ -14,7 +14,10 @@ export class Banco implements OnApplicationShutdown {
   });
   readonly db = drizzle(this.pool, { schema });
   constructor() {
-    this.pool.on('error', () => console.error('Conexão interrompida com o banco.'));
+    const avisar = () => console.error('Conexão interrompida com o banco.');
+    this.pool.on('error', avisar);
+    // Uma conexão em uso não avisa o pool. Sem este ouvinte, a queda encerraria a API.
+    this.pool.on('connect', (conexao) => conexao.on('error', avisar));
   }
   onApplicationShutdown() {
     return this.pool.end();
