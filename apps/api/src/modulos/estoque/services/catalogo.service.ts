@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { count, eq, or, sql } from 'drizzle-orm';
-import { Banco, contem } from '../../plataforma/banco';
-import { falha, type Pedido } from '../../plataforma/http';
-import { animais, fornecedores, touros } from '../../plataforma/schema';
-import { auditar } from '../auditoria/auditoria';
-import { confirmarEscrita } from '../identidade/usuarios.service';
-import { AnimaisService } from '../rebanho/animais.service';
-import { Consulta, NovoFornecedor, NovoTouro } from './dto';
+import { Banco, contem } from '../../../plataforma/banco';
+import { falha, type Pedido } from '../../../plataforma/http';
+import { animais, fornecedores, touros } from '../../../plataforma/schema';
+import { auditar } from '../../auditoria/auditoria';
+import { confirmarEscrita } from '../../identidade/usuarios.service';
+import { AnimaisService } from '../../rebanho/animais.service';
+import { Consulta, NovoFornecedor, NovoTouro } from '../dto';
 
 const leitura = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
 

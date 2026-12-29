@@ -15,7 +15,6 @@ import type { Pedido } from '../../plataforma/http';
 import { Acesso } from '../identidade/acesso.guard';
 import { Pagina } from '../identidade/dto';
 import { RebanhoModule } from '../rebanho/rebanho.module';
-import { CatalogoService } from './catalogo.service';
 import {
   AlterarLote,
   Conciliar,
@@ -27,7 +26,11 @@ import {
   NovoMovimento,
   NovoTouro,
 } from './dto';
-import { LotesService } from './lotes.service';
+import { LotesRepository } from './repositories/lotes.repository';
+import { CatalogoService } from './services/catalogo.service';
+import { ConciliacaoService } from './services/conciliacao.service';
+import { LotesService } from './services/lotes.service';
+import { MovimentacoesService } from './services/movimentacoes.service';
 
 const Id = () => Param('id', ParseUUIDPipe);
 const Chave = () => Headers('idempotency-key');
@@ -52,7 +55,11 @@ class CatalogoController {
 }
 @Controller()
 class LotesController {
-  constructor(private readonly lotes: LotesService) {}
+  constructor(
+    private readonly lotes: LotesService,
+    private readonly movimentacoes: MovimentacoesService,
+    private readonly conciliacao: ConciliacaoService,
+  ) {}
   @Get('lotes') @Acesso('LOGADO') listar(@Query() q: ListarLotes) {
     return this.lotes.listar(q);
   }
@@ -70,7 +77,7 @@ class LotesController {
     return this.lotes.alterar(id, dto, req);
   }
   @Get('lotes/:id/movimentos') @Acesso('LOGADO') extrato(@Id() id: string, @Query() q: Pagina) {
-    return this.lotes.extrato(id, q);
+    return this.movimentacoes.extrato(id, q);
   }
   // O serviço restringe os ajustes ao ADMIN.
   @Post('lotes/:id/movimentos') @Acesso(['ADMIN', 'OPERADOR']) lancar(
@@ -79,7 +86,7 @@ class LotesController {
     @Chave() chave: string | undefined,
     @Req() req: Pedido,
   ) {
-    return this.lotes.lancar(id, dto, chave, req);
+    return this.movimentacoes.lancar(id, dto, chave, req);
   }
   @Post('lotes/:id/conciliar') @Acesso(['ADMIN']) conciliar(
     @Id() id: string,
@@ -87,7 +94,7 @@ class LotesController {
     @Chave() chave: string | undefined,
     @Req() req: Pedido,
   ) {
-    return this.lotes.conciliar(id, dto, chave, req);
+    return this.conciliacao.conciliar(id, dto, chave, req);
   }
   @Post('movimentos/:id/estornar') @Acesso(['ADMIN']) estornar(
     @Id() id: string,
@@ -95,13 +102,14 @@ class LotesController {
     @Chave() chave: string | undefined,
     @Req() req: Pedido,
   ) {
-    return this.lotes.estornar(id, dto, chave, req);
+    return this.movimentacoes.estornar(id, dto, chave, req);
   }
 }
 @Module({
   imports: [RebanhoModule],
   controllers: [CatalogoController, LotesController],
-  providers: [CatalogoService, LotesService],
-  exports: [LotesService],
+  providers: [CatalogoService, LotesService, MovimentacoesService, ConciliacaoService, LotesRepository],
+  // Outros módulos mexem no estoque só por aqui.
+  exports: [MovimentacoesService],
 })
 export class EstoqueModule {}

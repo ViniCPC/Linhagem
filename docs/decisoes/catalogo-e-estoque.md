@@ -53,3 +53,9 @@ Touro e fornecedor do lote podem ser corrigidos até o primeiro movimento.
 - A baixa de uma [inseminação](inseminacoes-e-partos.md) não aceita o estorno avulso. A devolução ocorre no cancelamento do evento.
 - O contrato não prevê correção de fornecedor nem do perfil comercial do touro. Um erro de digitação nesses cadastros ainda não tem tela de correção. O nome do touro externo pode ser corrigido na ficha.
 - Os anexos do catálogo foram adiados, como o manual permite.
+
+## Organização do módulo
+
+O módulo separa quatro responsabilidades. O controlador trata a entrada e a saída HTTP. Os serviços `lotes`, `movimentacoes` e `conciliacao` abrem a transação, conferem o perfil e chamam as demais partes. `lotes.repository.ts` reúne as consultas e sempre recebe a transação de quem chama. `regras-estoque.ts` contém custo, saldo, estorno e contagem, sem acesso ao banco.
+
+A reprodução usa só `MovimentacoesService`. Assim, a trava do lote, a baixa e a inseminação continuam na mesma transação. Os outros módulos mantêm a organização atual até que uma mudança neles justifique a separação.

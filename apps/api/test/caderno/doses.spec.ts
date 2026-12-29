@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { validateSync } from 'class-validator';
 import { NovoMovimento } from '../../src/modulos/estoque/dto';
-import { LotesService } from '../../src/modulos/estoque/lotes.service';
+import { MovimentacoesService } from '../../src/modulos/estoque/services/movimentacoes.service';
 import type { Transacao } from '../../src/plataforma/banco';
 import {
   admin,
@@ -137,7 +137,7 @@ test('S5-11 a S5-13, S5-16 P0 | mesma chave, saldo exato e ajustes', async () =>
 });
 test('S5-14 P0 | duas conexões disputam a saída avulsa', async () => {
   const { loteId } = await preparar();
-  const lotes = app.get(LotesService),
+  const lotes = app.get(MovimentacoesService),
     original = lotes.movimentar.bind(lotes),
     b = barreira();
   jest.spyOn(lotes, 'movimentar').mockImplementation(async (tx, ...args) => {
@@ -190,7 +190,7 @@ test('S6-05 P0 | falha após baixa antes do evento, rollback e mesma chave', asy
   const { loteId } = await preparar(),
     id = await animal(),
     chave = randomUUID();
-  const lotes = app.get(LotesService),
+  const lotes = app.get(MovimentacoesService),
     original = lotes.movimentar.bind(lotes);
   let durante: unknown;
   jest.spyOn(lotes, 'movimentar').mockImplementationOnce(async (tx, ...args) => {
@@ -231,7 +231,7 @@ test('S6-07 P0 | matrizes distintas, duas conexões e uma dose', async () => {
     ids = [await animal(), await animal('0052')],
     chaves = [randomUUID(), randomUUID()];
   expect((await lerEstadoDoLote(loteId)).saldo).toBe(1);
-  const lotes = app.get(LotesService),
+  const lotes = app.get(MovimentacoesService),
     original = lotes.reservar.bind(lotes),
     b = barreira();
   jest.spyOn(lotes, 'reservar').mockImplementation(async (tx, id) => {

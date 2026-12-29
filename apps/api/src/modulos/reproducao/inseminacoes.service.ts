@@ -17,7 +17,7 @@ import {
 } from '../../plataforma/schema';
 import { dataNaFazenda } from '../../plataforma/tempo';
 import { auditar } from '../auditoria/auditoria';
-import { LotesService } from '../estoque/lotes.service';
+import { MovimentacoesService } from '../estoque/services/movimentacoes.service';
 import { confirmarEscrita } from '../identidade/usuarios.service';
 import { AnimaisService } from '../rebanho/animais.service';
 import { BuscarInseminacoes, CancelarInseminacao, NovaInseminacao, NovoResultado } from './dto';
@@ -47,7 +47,7 @@ export class InseminacoesService {
   constructor(
     private readonly banco: Banco,
     private readonly animais: AnimaisService,
-    private readonly lotes: LotesService,
+    private readonly estoque: MovimentacoesService,
   ) {}
   private async ler(tx: Transacao, onde: ReturnType<typeof and>, limite = 1, salto = 0) {
     const matriz = alias(animais, 'matriz'),
@@ -165,13 +165,13 @@ export class InseminacoesService {
       await confirmarEscrita(tx, req, ['ADMIN', 'OPERADOR']);
       return idempotente(tx, req.ator.id, chave, ['inseminacao', ...conteudo], async () => {
         const matriz = await this.animais.conferirRegistro(tx, matrizId, data, { femea: true });
-        const lote = loteId ? await this.lotes.reservar(tx, loteId) : null;
+        const lote = loteId ? await this.estoque.reservar(tx, loteId) : null;
         const touroId = lote ? lote.touroId : (dto.touroId ?? null);
         if (touroId && !lote) await this.conferirTouro(tx, touroId);
         const id = randomUUID();
         const nome = [matriz.brinco, matriz.nome].filter(Boolean).join(' · ');
         const baixa = loteId
-          ? await this.lotes.movimentar(
+          ? await this.estoque.movimentar(
               tx,
               loteId,
               {
@@ -304,7 +304,7 @@ export class InseminacoesService {
         );
       // Uma dose aplicada não volta ao botijão, mesmo que o registro seja cancelado.
       const devolucao =
-        doseUsada === false ? await this.lotes.devolverDose(tx, id, motivo, req.ator) : null;
+        doseUsada === false ? await this.estoque.devolverDose(tx, id, motivo, req.ator) : null;
       const [depois] = await tx
         .update(inseminacoes)
         .set({

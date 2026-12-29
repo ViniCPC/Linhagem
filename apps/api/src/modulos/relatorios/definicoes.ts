@@ -14,7 +14,7 @@ import {
   touros,
   usuarios,
 } from '../../plataforma/schema';
-import { filtroLotes } from '../estoque/lotes.service';
+import { filtroLotes } from '../estoque/repositories/lotes.repository';
 import type { Pagina } from '../identidade/dto';
 import { resolverPeriodo } from '../producao/medicoes.service';
 import { buscaAnimal, filtroAnimais } from '../rebanho/animais.service';
