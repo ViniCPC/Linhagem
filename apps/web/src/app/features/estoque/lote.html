@@ -1,0 +1,181 @@
+<main class="workspace">
+  <a class="voltar" routerLink="/estoque"><ui-icon name="back" /> Estoque</a>
+  @if(lote.error()){
+  <div role="alert" class="alerta">
+    {{mensagem(lote.error())}}
+    <button class="text-btn" (click)="lote.reload()">Tentar novamente</button>
+  </div>
+  }@else if(lote.hasValue()){ @let l=lote.value();
+  <div class="page-head">
+    <div>
+      <p class="kicker">Lote de sêmen</p>
+      <h1>{{l.codigo}}</h1>
+    </div>
+  </div>
+  <div class="coluna">
+    @if(aviso()){
+    <p class="aviso" role="status">{{aviso()}}</p>
+    } @if(l.divergente){
+    <section class="pendente" aria-labelledby="titulo-divergencia">
+      <h2 id="titulo-divergencia">Saldo divergente</h2>
+      <p>
+        O saldo guardado é {{l.saldo}} e o extrato soma {{l.somaMovimentos}}. As baixas estão bloqueadas
+        até a contagem das doses no botijão.
+      </p>
+      @if(admin()){
+      <form class="stack" [formGroup]="formContagem" (ngSubmit)="conciliar()">
+        <label
+          >Doses contadas<input
+            formControlName="contagem"
+            inputmode="numeric"
+            maxlength="6"
+            autocomplete="off"
+        /></label>
+        <label>Motivo da correção<input formControlName="motivo" maxlength="300" /></label>
+        @if(falha()?.operacao==='conciliar'){
+        <p class="alerta" role="alert">{{falha()?.texto}}</p>
+        }
+        <button class="primary" [disabled]="ocupado()">
+          {{ocupado()?'Gravando…':'Registrar conferência'}}
+        </button>
+      </form>
+      }@else{
+      <p>Peça a conferência a um administrador.</p>
+      }
+    </section>
+    }
+    <div class="saldos" role="group" aria-label="Saldo do lote">
+      <p><strong>{{l.saldo}}</strong> {{l.saldo===1?'dose em saldo':'doses em saldo'}}</p>
+      <p>Entradas {{l.entradas}} · Saídas {{l.saidas}} <small>(sem os estornados)</small></p>
+    </div>
+    @if(editando()){
+    <app-lote-form [lote]="l" (gravado)="concluirEdicao()" (cancelado)="editando.set(false)" />
+    }@else{
+    <dl>
+      <dt>Localização</dt>
+      <dd>{{l.localizacao}}</dd>
+      <dt>Touro</dt>
+      <dd>
+        <a class="elo" routerLink="/rebanho" [queryParams]="{ficha:l.touro.animalId}"
+          >{{rotulo(l.touro)}}</a
+        >
+        · {{l.touro.central}} {{l.touro.codigo}}
+      </dd>
+      <dt>Fornecedor</dt>
+      <dd>{{l.fornecedor.nome}}</dd>
+      <dt>Custo</dt>
+      <dd>{{custo(l)}}</dd>
+    </dl>
+    @if(admin()){<button class="secondary" (click)="editar()">Corrigir dados</button>} }
+    @if(podeLancar()){
+    <form class="stack lancamento" [formGroup]="form" (ngSubmit)="lancar()">
+      <h2>Registrar movimento</h2>
+      <div class="lado">
+        <label
+          >Tipo<select formControlName="tipo">
+            @for(t of tipos();track t){
+            <option [value]="t">{{nomes[t]}}</option>
+            }
+          </select></label
+        >
+        <label
+          >Quantidade de doses<input
+            formControlName="quantidade"
+            inputmode="numeric"
+            maxlength="6"
+            autocomplete="off"
+        /></label>
+      </div>
+      <label
+        >Motivo<input formControlName="motivo" maxlength="300" placeholder="Ex. Compra, perda"
+      /></label>
+      @let p=previsto(); @if(p!==null){
+      <p class="nota" role="status">
+        @if(p<0){Saldo insuficiente. O lote tem {{doses(l.saldo)}}.}@else{Saldo após a operação:
+        <strong>{{p}}</strong>}
+      </p>
+      } @if(falha()?.operacao==='lancar'){
+      <p class="alerta" role="alert">{{falha()?.texto}}</p>
+      }
+      <button class="primary" [disabled]="ocupado()">
+        {{ocupado()?'Gravando…':'Gravar movimento'}}
+      </button>
+    </form>
+    }
+    <h2>Extrato</h2>
+    @if(extrato.error()){
+    <p role="alert" class="alerta">
+      {{mensagem(extrato.error())}}
+      <button class="text-btn" (click)="extrato.reload()">Tentar novamente</button>
+    </p>
+    }@else if(extrato.hasValue()){ @let x=extrato.value();
+    <ol class="extrato" aria-label="Extrato do lote">
+      @for(m of x.itens;track m.id){
+      <li>
+        <div class="linha">
+          <strong>{{nome(m)}}</strong>
+          <span class="numero">{{m.variacao>0?'+':'−'}}{{m.quantidade}}</span>
+          <span class="numero">Saldo {{m.saldoApos}}</span>
+        </div>
+        <p>{{m.motivo}}</p>
+        <small>{{quando(m.criadoEm)}} · {{m.autor}}{{m.estornadoPor?' · Estornado':''}}</small>
+        @if(estornando()?.id===m.id){
+        <form class="stack" [formGroup]="formEstorno" (ngSubmit)="estornar(m)">
+          <label
+            >Motivo do estorno<input #campoEstorno formControlName="motivo" maxlength="300"
+          /></label>
+          @if(falha()?.operacao==='estornar'){
+          <p class="alerta" role="alert">{{falha()?.texto}}</p>
+          }
+          <div class="acoes">
+            <button class="primary" [disabled]="ocupado()">
+              {{ocupado()?'Gravando…':'Confirmar estorno'}}
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="ocupado()"
+              (click)="iniciarEstorno(null)"
+            >
+              Voltar
+            </button>
+          </div>
+        </form>
+        }@else if(admin()&&m.tipo!=='ESTORNO'&&!m.estornadoPor&&!m.inseminacaoId){
+        <button
+          class="text-btn"
+          [attr.aria-label]="'Estornar '+nome(m).toLowerCase()+' de '+doses(m.quantidade)"
+          (click)="iniciarEstorno(m)"
+        >
+          Estornar</button
+        >}
+      </li>
+      }@empty{
+      <li class="ausente">Nenhum movimento. O lote está com zero dose.</li>
+      }
+    </ol>
+    @if(x.total>x.limite){
+    <div class="paginas">
+      <button [disabled]="pagina()===1" (click)="pagina.set(pagina()-1)">Anterior</button
+      ><span>{{pagina()}}</span
+      ><button [disabled]="pagina()*x.limite>=x.total" (click)="pagina.set(pagina()+1)">Próxima</button>
+    </div>
+    } }@else{
+    <p role="status">Carregando extrato…</p>
+    } @if(l.correcoes.length){
+    <h2>Correções dos dados</h2>
+    @for(c of l.correcoes;track c.instante){
+    <article class="evento">
+      <small>{{quando(c.instante)}} · {{c.autor||'Sistema'}}</small>
+      <p>{{c.motivo}}</p>
+      <small
+        >Antes · {{c.antes.codigo}} · {{c.antes.localizacao}} · Custo
+        {{custo(c.antes).toLowerCase()}}</small
+      >
+    </article>
+    } }
+  </div>
+  }@else{
+  <p role="status" class="aviso">Consultando lote…</p>
+  }
+</main>

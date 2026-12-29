@@ -15,7 +15,7 @@ import { firstValueFrom } from 'rxjs';
 import { api, mensagem } from '../../core/sessao';
 import { rotulo, type Animal, type Lista } from './animal';
 type Papel = 'pai' | 'mae';
-type Resumo = Pick<Animal, 'id' | 'nome' | 'sexo' | 'arquivado'> & { brinco: string | null };
+type Resumo = Pick<Animal, 'id' | 'brinco' | 'nome' | 'sexo' | 'arquivado' | 'origem'>;
 type Ramo = Resumo & { pai: Resumo | null; mae: Resumo | null };
 interface Ancestrais {
   fonte: string | null;
@@ -49,7 +49,7 @@ export class Filiacao {
   // Trocar de ficha encerra a edição. Uma nova versão da mesma ficha mantém o rascunho.
   readonly editando = linkedSignal({ source: this.id, computation: () => false });
   readonly escolha = signal<Record<Papel, Resumo | null>>({ pai: null, mae: null });
-  readonly resultados = signal<{ papel: Papel; itens: Resumo[] } | null>(null);
+  readonly resultados = signal<{ papel: Papel; itens: Resumo[]; mais: boolean } | null>(null);
   readonly fonte = signal('');
   readonly erro = signal('');
   readonly conflito = signal(false);
@@ -75,15 +75,17 @@ export class Filiacao {
     this.erro.set('');
     if (!texto.trim()) return;
     try {
-      const { itens } = await firstValueFrom(
+      const { itens, total } = await firstValueFrom(
         this.http.get<Lista<Animal>>(api + '/animais', {
-          params: { busca: texto.trim(), situacao: 'todos', limite: 100 },
+          params: { busca: texto.trim(), situacao: 'todos', origem: 'TODAS', limite: 100 },
         }),
       );
       const oposto = papel === 'pai' ? 'F' : 'M';
+      const compativeis = itens.filter((a) => a.sexo !== oposto && a.id !== this.id());
       this.resultados.set({
         papel,
-        itens: itens.filter((a) => a.sexo !== oposto && a.id !== this.id()).slice(0, 8),
+        itens: compativeis.slice(0, 8),
+        mais: compativeis.length > 8 || total > itens.length,
       });
     } catch (e) {
       this.erro.set(mensagem(e));

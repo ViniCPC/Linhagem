@@ -44,8 +44,10 @@
     @if(resultados();as r){ @if(r.papel===p.papel){
     <div class="opcoes" role="status">
       @for(a of r.itens;track a.id){<button type="button" class="text-btn" (click)="definir(p.papel,a)">
-        {{rotulo(a)}}{{a.arquivado?' (arquivado)':''}}</button
-      >}@empty{<small>Nenhum animal compatível encontrado.</small>}
+        {{rotulo(a)}}{{a.origem==='EXTERNO'?' (externo)':a.arquivado?' (arquivado)':''}}</button
+      >}@empty{<small>Nenhum animal compatível encontrado.</small>} @if(r.mais){<small
+        >Há mais resultados. Detalhe a busca.</small
+      >}
     </div>
     } } }
   </fieldset>

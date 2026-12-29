@@ -133,14 +133,18 @@ export class Rebanho {
   nomeRaca(raca: string | null | undefined) {
     return raca === 'HOLANDESA' ? 'Holandesa' : raca || 'Não informada';
   }
+  nomeSituacao(a: Animal) {
+    if (a.origem === 'EXTERNO') return 'Externo, fora da contagem do rebanho';
+    return a.arquivado ? 'Arquivado' : 'Ativo';
+  }
   descrever(a: Animal) {
     return [
-      a.brinco,
+      a.brinco || 'Sem brinco',
       a.nome || 'Nome não informado',
       a.sexo ? this.nomeSexo(a.sexo) : 'Sexo não informado',
       a.raca ? this.nomeRaca(a.raca) : 'Raça não informada',
       a.nascimento ? formatarDia(a.nascimento) : 'Nascimento não informado',
-      a.arquivado ? 'Arquivado' : 'Ativo',
+      this.nomeSituacao(a),
     ].join(' · ');
   }
   nomeAcao(acao: string) {
@@ -257,7 +261,8 @@ export class Rebanho {
       a = this.selecionado(),
       motivo = v.motivo.trim(),
       dados = {
-        brinco: v.brinco.trim(),
+        // Só o animal externo pode ficar sem brinco.
+        brinco: v.brinco.trim() || null,
         nome: v.nome.trim() || null,
         sexo: v.sexo || null,
         raca: v.raca || null,
@@ -282,8 +287,13 @@ export class Rebanho {
     this.conflito.set(false);
     const v = this.form.getRawValue(),
       modo = this.modo();
-    if (modo !== 'arquivar' && !v.brinco.trim()) {
+    const externo = this.selecionado()?.origem === 'EXTERNO';
+    if (modo !== 'arquivar' && !v.brinco.trim() && !externo) {
       this.falha.set('Informe o brinco.');
+      return;
+    }
+    if (externo && !v.nome.trim()) {
+      this.falha.set('Informe o nome do animal externo.');
       return;
     }
     if (v.nascimento > this.hoje()) {

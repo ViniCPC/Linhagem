@@ -1,0 +1,213 @@
+<main class="workspace">
+  <div class="page-head">
+    <div>
+      <p class="kicker">Catálogo e doses</p>
+      <h1>Estoque de sêmen</h1>
+    </div>
+    @if(sessao.usuario()?.perfil!=='CONSULTA'&&!criando()){<button class="primary" (click)="iniciar()">
+      <ui-icon name="plus" /> {{aba().criar}}</button
+    >}
+  </div>
+  <nav class="abas" aria-label="Seções do estoque">
+    @for(a of abas;track a.id){<a
+      routerLink="/estoque"
+      [queryParams]="{aba:a.id}"
+      [attr.aria-current]="aba()===a?'page':null"
+      (click)="aviso.set('')"
+      >{{a.titulo}}</a
+    >}
+  </nav>
+  @if(aviso()){
+  <p class="aviso" role="status">{{aviso()}}</p>
+  } @if(aba().id==='lotes'){ @if(criando()){
+  <div class="coluna">
+    <app-lote-form
+      [touroInicial]="touroId()"
+      (gravado)="abrirLote($event)"
+      (cancelado)="criando.set(false)"
+    />
+  </div>
+  }
+  <div class="toolbar filtros">
+    <select
+      #filtroTouro
+      aria-label="Touro dos lotes"
+      (change)="filtrar(filtroTouro.value,filtroFornecedor.value,comDoses.checked)"
+    >
+      <option value="">Todos os touros</option>
+      @if(touros.hasValue()){@for(t of touros.value();track t.id){
+      <option [value]="t.id" [selected]="t.id===touroId()">{{rotulo(t)}} · {{t.codigo}}</option>
+      }}
+    </select>
+    <select
+      #filtroFornecedor
+      aria-label="Fornecedor dos lotes"
+      (change)="filtrar(filtroTouro.value,filtroFornecedor.value,comDoses.checked)"
+    >
+      <option value="">Todos os fornecedores</option>
+      @if(fornecedores.hasValue()){@for(f of fornecedores.value();track f.id){
+      <option [value]="f.id" [selected]="f.id===fornecedorId()">{{f.nome}}</option>
+      }}
+    </select>
+    <label class="check"
+      ><input
+        #comDoses
+        type="checkbox"
+        [checked]="disponivel()"
+        (change)="filtrar(filtroTouro.value,filtroFornecedor.value,comDoses.checked)"
+      />
+      Somente com doses</label
+    >
+  </div>
+  @if(lotes.error()){
+  <div role="alert" class="alerta">
+    {{mensagem(lotes.error())}}
+    <button class="text-btn" (click)="lotes.reload()">Tentar novamente</button>
+  </div>
+  }@else if(lotes.hasValue()){ @let r=lotes.value(); @if(r.itens.length){
+  <p class="totais" role="status">
+    <strong>{{doses(r.doses)}}</strong> em {{r.total}} {{r.total===1?'lote':'lotes'}}
+  </p>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Lote</th>
+          <th>Touro</th>
+          <th class="so-largo">Fornecedor</th>
+          <th class="so-largo">Localização</th>
+          <th class="numero">Saldo</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for(l of r.itens;track l.id){
+        <tr>
+          <td>
+            <a class="elo" [routerLink]="['/estoque/lotes',l.id]">{{l.codigo}}</a>
+          </td>
+          <td>{{rotulo(l.touro)}}<small>{{l.touro.central}} · {{l.touro.codigo}}</small></td>
+          <td class="so-largo">{{l.fornecedor.nome}}</td>
+          <td class="so-largo">{{l.localizacao}}</td>
+          <td class="numero">
+            <strong>{{l.saldo}}</strong>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  @if(r.total>r.limite){
+  <div class="paginas">
+    <button [disabled]="pagina()===1" (click)="pagina.set(pagina()-1)">Anterior</button
+    ><span>{{pagina()}}</span
+    ><button [disabled]="pagina()*r.limite>=r.total" (click)="pagina.set(pagina()+1)">Próxima</button>
+  </div>
+  } }@else{
+  <div class="vazio">
+    <span class="mini-icon"><ui-icon name="book" /></span>
+    @if(touroId()||fornecedorId()||disponivel()){
+    <h2>Nenhum lote encontrado</h2>
+    <p>Confira os filtros.</p>
+    }@else{
+    <h2>Nenhum lote cadastrado</h2>
+    <p>Cadastre o touro e o fornecedor antes de criar o primeiro lote.</p>
+    }
+  </div>
+  } }@else{
+  <p role="status" class="aviso">Consultando lotes…</p>
+  } }@else if(aba().id==='touros'){ @if(criando()){
+  <div class="coluna">
+    <app-touro-form (gravado)="concluir(touros,$event)" (cancelado)="criando.set(false)" />
+  </div>
+  } @if(touros.error()){
+  <div role="alert" class="alerta">
+    {{mensagem(touros.error())}}
+    <button class="text-btn" (click)="touros.reload()">Tentar novamente</button>
+  </div>
+  }@else if(touros.hasValue()){ @if(touros.value().length){
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Touro</th>
+          <th>Central e código</th>
+          <th class="numero">Saldo</th>
+          <th><span class="sr">Lotes</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for(t of touros.value();track t.id){
+        <tr>
+          <td>
+            <a class="elo" routerLink="/rebanho" [queryParams]="{ficha:t.animalId}">{{rotulo(t)}}</a
+            ><small>{{t.origem==='EXTERNO'?'Externo':'Da fazenda'}}</small>
+          </td>
+          <td>{{t.central}}<small>{{t.codigo}}</small></td>
+          <td class="numero">
+            <strong>{{t.saldo}}</strong>
+          </td>
+          <td>
+            <a
+              class="elo"
+              routerLink="/estoque"
+              [queryParams]="{aba:'lotes',touro:t.id}"
+              [attr.aria-label]="'Ver lotes de '+rotulo(t)"
+              >{{t.lotes}} {{t.lotes===1?'lote':'lotes'}}</a
+            >
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }@else if(!criando()){
+  <div class="vazio">
+    <span class="mini-icon"><ui-icon name="book" /></span>
+    <h2>Nenhum touro no catálogo</h2>
+    <p>Cadastre um touro externo ou use a ficha de um animal já registrado.</p>
+  </div>
+  } }@else{
+  <p role="status" class="aviso">Consultando touros…</p>
+  } }@else{ @if(criando()){
+  <div class="coluna">
+    <app-fornecedor-form
+      (gravado)="concluir(fornecedores,$event.nome)"
+      (cancelado)="criando.set(false)"
+    />
+  </div>
+  } @if(fornecedores.error()){
+  <div role="alert" class="alerta">
+    {{mensagem(fornecedores.error())}}
+    <button class="text-btn" (click)="fornecedores.reload()">Tentar novamente</button>
+  </div>
+  }@else if(fornecedores.hasValue()){ @if(fornecedores.value().length){
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Fornecedor</th>
+          <th>CPF ou CNPJ</th>
+          <th class="so-largo">Contato</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for(f of fornecedores.value();track f.id){
+        <tr>
+          <td>{{f.nome}}</td>
+          <td>{{f.documento||'Não informado'}}</td>
+          <td class="so-largo">{{f.contato||'Não informado'}}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }@else if(!criando()){
+  <div class="vazio">
+    <span class="mini-icon"><ui-icon name="book" /></span>
+    <h2>Nenhum fornecedor cadastrado</h2>
+    <p>Todo lote indica quem forneceu as doses.</p>
+  </div>
+  } }@else{
+  <p role="status" class="aviso">Consultando fornecedores…</p>
+  } }
+</main>

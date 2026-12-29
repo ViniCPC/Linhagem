@@ -1,0 +1,67 @@
+<form class="stack lancamento" [formGroup]="form" (ngSubmit)="salvar()">
+  <h3>Cadastrar touro</h3>
+  <div class="abas" role="group" aria-label="Origem do touro">
+    <button type="button" [attr.aria-pressed]="!existente()" (click)="alternar(false)">
+      Touro externo
+    </button>
+    <button type="button" [attr.aria-pressed]="existente()" (click)="alternar(true)">
+      Animal já cadastrado
+    </button>
+  </div>
+  @if(existente()){
+  <p class="nota">Use a ficha existente quando o touro já for ancestral ou animal da fazenda.</p>
+  @if(escolhido();as a){
+  <p>
+    <strong>{{rotulo(a)}}</strong>
+    <button type="button" class="text-btn" (click)="escolher(null)">Trocar</button>
+  </p>
+  }@else{
+  <div>
+    <div class="search">
+      <input
+        #texto
+        type="search"
+        aria-label="Brinco ou nome do touro"
+        placeholder="Brinco ou nome"
+        (keydown.enter)="$event.preventDefault();procurar(texto.value)"
+      /><button type="button" class="text-btn" (click)="procurar(texto.value)">Buscar</button>
+    </div>
+    @if(achados();as r){
+    <div class="opcoes" role="status">
+      @for(a of r.itens;track a.id){<button type="button" class="text-btn" (click)="escolher(a)">
+        {{rotulo(a)}}{{a.origem==='EXTERNO'?' (externo)':a.arquivado?' (arquivado)':''}}</button
+      >}@empty{<small>Nenhum macho encontrado.</small>} @if(r.total>r.itens.length){<small
+        >Há mais resultados. Detalhe a busca.</small
+      >}
+    </div>
+    }
+  </div>
+  } }@else{
+  <p class="nota">O touro externo não entra na contagem do rebanho.</p>
+  <label>Nome do touro<input formControlName="nome" maxlength="120" /></label>
+  <div class="lado">
+    <label
+      >Raça<select formControlName="raca">
+        <option value="">Não informada</option>
+        <option value="HOLANDESA">Holandesa</option>
+      </select></label
+    >
+    <label
+      >Nascimento (opcional)<input type="date" formControlName="nascimento" [attr.max]="hoje()"
+    /></label>
+  </div>
+  }
+  <div class="lado">
+    <label>Central<input formControlName="central" maxlength="80" /></label>
+    <label>Código na central<input formControlName="codigo" maxlength="40" autocomplete="off" /></label>
+  </div>
+  @if(erro()){
+  <p class="alerta" role="alert">{{erro()}}</p>
+  }
+  <div class="acoes">
+    <button class="primary" [disabled]="ocupado()">{{ocupado()?'Salvando…':'Salvar touro'}}</button>
+    <button type="button" class="secondary" [disabled]="ocupado()" (click)="cancelado.emit()">
+      Voltar
+    </button>
+  </div>
+</form>

@@ -8,7 +8,7 @@ A regra é uma suposição a confirmar com a fazenda. Se os brincos forem reutil
 
 ## Origem
 
-`REBANHO` identifica animais da fazenda e exige brinco. `EXTERNO` atende reprodutores e ancestrais de fora, que podem não ter brinco e ficam fora da listagem e da regra de exclusividade. A API de fichas cria somente animais do rebanho. O cadastro de externos entra nas próximas sprints.
+`REBANHO` identifica animais da fazenda e exige brinco. `EXTERNO` atende reprodutores e ancestrais de fora, que podem não ter brinco e ficam fora da listagem e da regra de exclusividade. A API de fichas cria somente animais do rebanho. O cadastro de touros externos está no [catálogo](catalogo-e-estoque.md).
 
 ## Lacunas
 

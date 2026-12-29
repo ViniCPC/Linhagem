@@ -1,0 +1,79 @@
+@if(opcoes.error()){
+<p class="alerta" role="alert">
+  {{mensagem(opcoes.error())}}
+  <button class="text-btn" (click)="opcoes.reload()">Tentar novamente</button>
+</p>
+}@else if(opcoes.hasValue()){ @let o=opcoes.value(); @let l=lote();
+<form class="stack lancamento" [formGroup]="form" (ngSubmit)="salvar()">
+  <h3>{{l?'Corrigir dados do lote':'Criar lote'}}</h3>
+  @if(aviso()){
+  <p class="aviso" role="status">{{aviso()}}</p>
+  } @if(!l){
+  <p class="nota">O lote começa com zero dose. A primeira entrada é registrada na página do lote.</p>
+  }
+  <div class="lado">
+    <label
+      >Touro<select formControlName="touroId">
+        <option value="">Escolha</option>
+        @for(t of o.touros;track t.id){
+        <option [value]="t.id">{{rotulo(t)}} · {{t.codigo}}</option>
+        }
+      </select></label
+    >
+    <label
+      >Fornecedor<select formControlName="fornecedorId">
+        <option value="">Escolha</option>
+        @for(f of o.fornecedores;track f.id){
+        <option [value]="f.id">{{f.nome}}</option>
+        }
+      </select></label
+    >
+  </div>
+  @if(form.controls.touroId.disabled){
+  <p class="nota">Touro e fornecedor não mudam depois do primeiro movimento.</p>
+  }
+  <label>Código do lote<input formControlName="codigo" maxlength="60" autocomplete="off" /></label>
+  <label
+    >Localização<input
+      formControlName="localizacao"
+      maxlength="120"
+      placeholder="Ex. Botijão 1, caneca 2"
+  /></label>
+  <div class="lado">
+    <label
+      >Custo por dose<select formControlName="custoSituacao">
+        <option value="DESCONHECIDO">Desconhecido</option>
+        <option value="INFORMADO">Valor informado</option>
+        <option value="DOACAO">Doação</option>
+      </select></label
+    >
+    @if(form.controls.custoSituacao.value==='INFORMADO'){
+    <label
+      >Valor em reais<input
+        formControlName="custo"
+        inputmode="decimal"
+        autocomplete="off"
+        placeholder="45,90"
+    /></label>
+    }
+  </div>
+  @if(l){<label>Motivo da correção<input formControlName="motivo" maxlength="300" /></label>}
+  @if(erro()){
+  <div class="alerta" role="alert">
+    {{erro()}} @if(conflito()){<button type="button" class="text-btn" (click)="recarregar()">
+      Recarregar lote</button
+    >}
+  </div>
+  }
+  <div class="acoes">
+    <button class="primary" [disabled]="ocupado()">
+      {{ocupado()?'Salvando…':l?'Salvar correção':'Salvar lote'}}
+    </button>
+    <button type="button" class="secondary" [disabled]="ocupado()" (click)="cancelado.emit()">
+      Voltar
+    </button>
+  </div>
+</form>
+}@else{
+<p role="status">Carregando catálogo…</p>
+}

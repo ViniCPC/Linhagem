@@ -26,6 +26,16 @@ bootstrapApplication(App, {
         canActivate: [proteger],
         loadComponent: () => import('./app/features/producao/tanque').then((m) => m.Tanque),
       },
+      {
+        path: 'estoque',
+        canActivate: [proteger],
+        loadComponent: () => import('./app/features/estoque/estoque').then((m) => m.Estoque),
+      },
+      {
+        path: 'estoque/lotes/:id',
+        canActivate: [proteger],
+        loadComponent: () => import('./app/features/estoque/lote').then((m) => m.PaginaLote),
+      },
       ...['importacao', 'importacao/:id'].map((path) => ({
         path,
         canActivate: [protegerAdmin],

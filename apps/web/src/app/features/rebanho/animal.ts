@@ -1,6 +1,8 @@
 export interface Animal {
   id: string;
-  brinco: string;
+  origem: 'REBANHO' | 'EXTERNO';
+  /** Nulo somente em animais externos. */
+  brinco: string | null;
   nome: string | null;
   sexo: 'F' | 'M' | null;
   raca: string | null;
@@ -17,6 +19,6 @@ export interface Lista<T> {
   pagina: number;
   limite: number;
 }
-/** Animais externos podem não ter brinco nesta fazenda. */
+/** Brinco e nome, quando conhecidos. */
 export const rotulo = (a: { brinco: string | null; nome: string | null }) =>
   [a.brinco, a.nome].filter(Boolean).join(' · ') || 'Sem identificação';

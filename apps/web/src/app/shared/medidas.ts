@@ -33,3 +33,15 @@ export interface Correcao<T> {
   motivo: string;
   antes: T;
 }
+const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const inteiro = new Intl.NumberFormat('pt-BR');
+export const formatarCentavos = (centavos: number) => reais.format(centavos / 100);
+/** Converte o valor em reais digitado para centavos inteiros. Nulo indica valor inválido. */
+export function lerCentavos(texto: string) {
+  const m = /^(\d{1,7})(?:[.,](\d{1,2}))?$/.exec(texto.trim());
+  return m ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0')) : null;
+}
+export const formatarDoses = (n: number) => `${inteiro.format(n)} ${n === 1 ? 'dose' : 'doses'}`;
+/** Doses inteiras. Nulo indica valor inválido. */
+export const lerDoses = (texto: string) =>
+  /^\d{1,6}$/.test(texto.trim()) ? Number(texto.trim()) : null;

@@ -22,4 +22,4 @@ O manual não pede, mas o sistema também recusa pai fêmea, mãe macho e pais n
 
 ## Pendências
 
-O cadastro de touros externos está previsto para a Sprint 5. Até lá, só é possível indicar como pai um animal que já tenha ficha. XLSX e filiação em lote foram adiados, como o manual permite.
+Desde a Sprint 5, um touro externo do [catálogo](catalogo-e-estoque.md) pode ser indicado como pai. XLSX e filiação em lote foram adiados, como o manual permite.

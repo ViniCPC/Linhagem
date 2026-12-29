@@ -47,7 +47,16 @@ before(async () => {
   app.useStaticAssets(pasta);
   const servidor: Express = app.getHttpAdapter().getInstance();
   servidor.get(
-    ['/entrar', '/rebanho', '/usuarios', '/tanque', '/importacao', '/importacao/:id'],
+    [
+      '/entrar',
+      '/rebanho',
+      '/usuarios',
+      '/tanque',
+      '/importacao',
+      '/importacao/:id',
+      '/estoque',
+      '/estoque/lotes/:id',
+    ],
     (_req, res) => {
       res.sendFile(resolve(pasta, 'index.html'));
     },
@@ -337,6 +346,153 @@ test('produção e saúde | lacuna, correção, tanque separado e pendência', a
     await page.getByRole('button', { name: 'Confirmar lançamento' }).click();
     await page.getByText('4.321,09 L registrados em 1 dia de 30.').waitFor();
     await page.screenshot({ path: resolve(evidencias, 'tanque-celular.png') });
+    assert.deepEqual(erros, []);
+  } finally {
+    await ctx.close();
+  }
+});
+test('estoque | touro externo, dez doses, envio repetido, estorno e conferência', async () => {
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'pt-BR',
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
+  const erros: string[] = [];
+  page.on('pageerror', (e) => erros.push(e.message));
+  const consultar = async (texto: string) => (await base.banco.pool.query(texto)).rows;
+  const semRolagem = async () =>
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  const mover = async (tipo: string, quantidade: string, motivo: string) => {
+    await page.getByRole('combobox', { name: 'Tipo', exact: true }).selectOption(tipo);
+    await page.getByLabel('Quantidade de doses').fill(quantidade);
+    await page.getByLabel('Motivo', { exact: true }).fill(motivo);
+    await page.getByRole('button', { name: 'Gravar movimento' }).click();
+  };
+  try {
+    await base.banco.pool.query("insert into animais(brinco,nome,sexo) values('0201','Pitanga','F')");
+    await page.goto(endereco);
+    await page.getByLabel('E-mail', { exact: true }).fill(email);
+    await page.getByLabel('Senha', { exact: true }).fill(senha);
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await page.getByRole('button', { name: 'Abrir ficha 0201' }).waitFor();
+    const contagem = await page.getByText(/^\d+ anima(l|is)$/).innerText();
+    await semRolagem();
+    await page.getByRole('link', { name: 'Estoque' }).click();
+    await page.getByRole('heading', { name: 'Nenhum lote cadastrado' }).waitFor();
+    await page.getByRole('link', { name: 'Fornecedores' }).click();
+    await page.getByRole('button', { name: 'Cadastrar fornecedor' }).click();
+    await page.getByLabel('Nome do fornecedor').fill('Central fictícia');
+    await page.getByRole('button', { name: 'Salvar fornecedor' }).click();
+    await page.getByText('Central fictícia foi cadastrado.').waitFor();
+    await page.getByRole('link', { name: 'Touros' }).click();
+    await page.getByRole('button', { name: 'Cadastrar touro' }).click();
+    await page.getByLabel('Nome do touro').fill('Trovão');
+    await page.getByLabel('Central', { exact: true }).fill('Central A');
+    await page.getByLabel('Código na central').fill('hol-001');
+    await page.getByRole('button', { name: 'Salvar touro' }).click();
+    await page.getByText('Trovão foi cadastrado.').waitFor();
+    await semRolagem();
+    await page.getByRole('link', { name: 'Ver lotes de Trovão' }).click();
+    await page.getByRole('heading', { name: 'Nenhum lote encontrado' }).waitFor();
+    await page.getByRole('button', { name: 'Criar lote' }).click();
+    const touro = page.getByRole('combobox', { name: 'Touro', exact: true });
+    await touro.locator('option', { hasText: 'Trovão · HOL-001' }).waitFor({ state: 'attached' });
+    assert.notEqual(await touro.inputValue(), '');
+    await page
+      .getByRole('combobox', { name: 'Fornecedor', exact: true })
+      .selectOption({ label: 'Central fictícia' });
+    await page.getByLabel('Código do lote').fill('demo-1');
+    await page.getByLabel('Localização').fill('Botijão 1, caneca 2');
+    await page.getByRole('combobox', { name: 'Custo por dose' }).selectOption('INFORMADO');
+    await page.getByLabel('Valor em reais').fill('45,90');
+    await page.screenshot({ path: resolve(evidencias, 'lote-novo-celular.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Salvar lote' }).click();
+    await page.getByRole('heading', { name: 'DEMO-1' }).waitFor();
+    await page.getByText('R$ 45,90 por dose').waitFor();
+    await page.getByText('Nenhum movimento.').waitFor();
+    // O servidor grava, mas a resposta se perde. Repetir o envio devolve o mesmo recibo.
+    let perdidas = 0;
+    await page.route(
+      (url) => url.pathname.endsWith('/movimentos'),
+      async (rota) => {
+        if (rota.request().method() !== 'POST' || perdidas) return rota.continue();
+        perdidas++;
+        await rota.fetch();
+        await rota.abort();
+      },
+    );
+    await mover('ENTRADA', '10', 'Compra');
+    await page.getByRole('alert').filter({ hasText: 'A confirmação não chegou.' }).waitFor();
+    assert.deepEqual(await consultar('select count(*)::int n from movimentos'), [{ n: 1 }]);
+    await page.getByRole('button', { name: 'Gravar movimento' }).click();
+    await page.getByText('Entrada de 10 doses. Saldo após a operação: 10.').waitFor();
+    assert.deepEqual(await consultar('select count(*)::int n from movimentos'), [{ n: 1 }]);
+    await mover('SAIDA', '11', 'Saída acima do saldo');
+    await page.getByRole('alert').filter({ hasText: 'O lote tem 10 doses.' }).waitFor();
+    await mover('SAIDA', '2', 'Perda no manejo');
+    await page.getByText('Saída de 2 doses. Saldo após a operação: 8.').waitFor();
+    await page.getByRole('button', { name: 'Estornar saída de 2 doses' }).click();
+    await page.getByLabel('Motivo do estorno').fill('Lançada no lote errado');
+    await page.getByRole('button', { name: 'Confirmar estorno' }).click();
+    await page.getByText('Movimento estornado. Saldo após a operação: 10.').waitFor();
+    const extrato = page.getByRole('list', { name: 'Extrato do lote' });
+    await extrato.getByText('Estorno de saída').waitFor();
+    assert.equal(await extrato.getByRole('listitem').count(), 3);
+    assert.equal(await page.getByRole('button', { name: /^Estornar saída/ }).count(), 0);
+    await page.getByRole('group', { name: 'Saldo do lote' }).getByText('10 doses em saldo').waitFor();
+    await semRolagem();
+    await page.screenshot({ path: resolve(evidencias, 'lote-celular.png'), fullPage: true });
+    // Correção com outra gravação no meio do caminho.
+    await page.getByRole('button', { name: 'Corrigir dados' }).click();
+    await page.getByLabel('Localização').fill('Botijão 2');
+    assert.ok(await page.getByRole('combobox', { name: 'Touro', exact: true }).isDisabled());
+    await consultar("update lotes set versao=2, custo_situacao='DOACAO', custo_centavos=0");
+    await page.getByLabel('Motivo da correção').fill('Troca de botijão');
+    await page.getByRole('button', { name: 'Salvar correção' }).click();
+    await page.getByRole('button', { name: 'Recarregar lote' }).click();
+    await page.getByText('O que você digitou foi mantido.').waitFor();
+    assert.equal(await page.getByLabel('Localização').inputValue(), 'Botijão 2');
+    assert.equal(await page.getByRole('combobox', { name: 'Custo por dose' }).inputValue(), 'DOACAO');
+    await page.getByRole('button', { name: 'Salvar correção' }).click();
+    await page.getByText('Dados do lote corrigidos.').waitFor();
+    await page.getByText('Doação, sem custo', { exact: true }).waitFor();
+    // Saldo fora do extrato bloqueia a baixa até a contagem.
+    await consultar('update lotes set saldo=12');
+    await mover('SAIDA', '1', 'Baixa durante a divergência');
+    await page.getByRole('alert').filter({ hasText: 'O saldo diverge do extrato.' }).waitFor();
+    await page.getByRole('heading', { name: 'Saldo divergente' }).waitFor();
+    await page.getByLabel('Doses contadas').fill('9');
+    await page.getByLabel('Motivo da correção').fill('Contagem no botijão');
+    await page.screenshot({ path: resolve(evidencias, 'divergencia-celular.png') });
+    await page.getByRole('button', { name: 'Registrar conferência' }).click();
+    await page.getByText('Conferência registrada. Saldo atual: 9.').waitFor();
+    assert.equal(await page.getByRole('heading', { name: 'Saldo divergente' }).count(), 0);
+    await extrato.getByText('Ajuste de saída').waitFor();
+    // A ficha do touro externo não oferece produção nem arquivamento.
+    await page.getByRole('link', { name: 'Trovão' }).click();
+    await page.getByRole('heading', { name: 'Trovão' }).waitFor();
+    await page.getByText('Externo, fora da contagem do rebanho', { exact: true }).waitFor();
+    for (const name of ['Produção', 'Arquivar'])
+      assert.equal(await page.getByRole('button', { name, exact: true }).count(), 0);
+    await page.getByRole('button', { name: 'Fechar ficha' }).click();
+    await page.getByText(contagem, { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Abrir ficha 0201' }).click();
+    await page.getByRole('button', { name: 'Informar filiação' }).click();
+    await page.getByLabel('Brinco ou nome: pai').fill('trov');
+    await page.getByRole('button', { name: 'Buscar pai' }).click();
+    await page.getByRole('button', { name: 'Trovão (externo)' }).waitFor();
+    await page.getByRole('button', { name: 'Fechar ficha' }).click();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.getByRole('link', { name: 'Estoque' }).click();
+    await page.getByText('9 doses em 1 lote').waitFor();
+    await page.screenshot({ path: resolve(evidencias, 'estoque-computador.png') });
+    await page.getByRole('link', { name: 'DEMO-1' }).click();
+    await page.getByRole('heading', { name: 'DEMO-1' }).waitFor();
+    await extrato.getByText('Estorno de saída').waitFor();
+    await page.screenshot({ path: resolve(evidencias, 'lote-computador.png') });
     assert.deepEqual(erros, []);
   } finally {
     await ctx.close();

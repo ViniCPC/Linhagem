@@ -556,20 +556,31 @@ td small,
 .toolbar .search {
   margin-right: auto;
 }
+.filtros {
+  justify-content: flex-start;
+}
+.filtros select {
+  max-width: 300px;
+}
 .abas {
   display: flex;
   gap: 4px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 18px;
 }
-.abas button {
+.abas button,
+.abas a {
   background: none;
   border: 0;
   border-bottom: 3px solid transparent;
   padding: 10px 14px;
   min-height: 44px;
 }
-.abas button[aria-pressed='true'] {
+.abas a {
+  text-decoration: none;
+}
+.abas button[aria-pressed='true'],
+.abas a[aria-current='page'] {
   border-color: var(--green);
   font-weight: 700;
 }
@@ -667,6 +678,79 @@ textarea:focus-visible {
 }
 .coluna {
   max-width: 620px;
+}
+.coluna h2 {
+  font-size: 1.5rem;
+  margin: 26px 0 10px;
+}
+.coluna .stack h2,
+.pendente h2 {
+  margin: 0;
+}
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 14px;
+  color: var(--green);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.elo {
+  color: var(--green);
+  font-weight: 600;
+}
+.numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.saldos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 24px;
+  color: var(--muted);
+}
+.saldos p:first-child {
+  flex-basis: 100%;
+}
+.saldos strong {
+  font: 400 3.2rem/1 var(--serif);
+  color: var(--ink);
+  margin-right: 4px;
+}
+.extrato {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.extrato li {
+  border-top: 1px solid var(--line);
+  padding: 13px 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.extrato .linha {
+  display: grid;
+  grid-template-columns: 1fr 4rem 6rem;
+  gap: 8px;
+}
+.extrato p {
+  margin: 5px 0;
+}
+.extrato small {
+  color: var(--muted);
+}
+.extrato .text-btn {
+  display: block;
+  min-height: 36px;
+  padding-left: 0;
+}
+.extrato .stack,
+.pendente .stack {
+  margin-top: 12px;
 }
 .resumo-lactacao {
   margin-bottom: 18px;
@@ -917,7 +1001,8 @@ dialog p {
   .topbar nav {
     order: 3;
     width: 100%;
-    gap: 20px;
+    flex-wrap: wrap;
+    gap: 0 18px;
     padding-bottom: 10px;
   }
   .topinner:has(nav) {

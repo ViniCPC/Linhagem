@@ -128,14 +128,15 @@
       <ui-icon name="close" />
     </button>
   </div>
-  @if(modo()==='ficha' && selecionado();as a){
-  <h2 id="titulo-ficha">Brinco {{a.brinco}}</h2>
+  @if(modo()==='ficha' && selecionado();as a){ @let externo=a.origem==='EXTERNO';
+  <h2 id="titulo-ficha">{{a.brinco?'Brinco '+a.brinco:a.nome||'Animal externo'}}</h2>
+  @if(!externo){
   <div class="abas" role="group" aria-label="Seções da ficha">
     @for(b of abas;track b.id){<button [attr.aria-pressed]="aba()===b.id" (click)="aba.set(b.id)">
       {{b.titulo}}</button
     >}
   </div>
-  @let admin=sessao.usuario()?.perfil==='ADMIN'; @let
+  } @let admin=sessao.usuario()?.perfil==='ADMIN'; @let
   lanca=!a.arquivado&&sessao.usuario()?.perfil!=='CONSULTA'; @if(a.arquivado&&aba()!=='ficha'){
   <p class="nota">Ficha arquivada. Os registros podem ser consultados e corrigidos.</p>
   } @if(aba()==='producao'){ @if(a.sexo==='M'){
@@ -163,15 +164,18 @@
     <dt>Nascimento</dt>
     <dd>{{(a.nascimento|date:'dd/MM/yyyy':'UTC')||'Não informado'}}</dd>
     <dt>Situação</dt>
-    <dd>{{a.arquivado?'Arquivado':'Ativo'}}</dd>
+    <dd>{{nomeSituacao(a)}}</dd>
   </dl>
   @if(resultado()){
   <p class="aviso" role="status">{{resultado()}}</p>
   } @if(sessao.usuario()?.perfil==='ADMIN'){
   <div class="acoes">
     <button class="secondary" (click)="iniciar('editar')">Corrigir ficha</button>
-    @if(a.arquivado){<button class="secondary" (click)="iniciar('reativar')">Reativar</button
-    >}@else{<button class="secondary" (click)="iniciar('arquivar')">Arquivar</button>}
+    @if(a.arquivado){
+    <button class="secondary" (click)="iniciar('reativar')">Reativar</button>
+    } @if(!a.arquivado&&!externo){
+    <button class="secondary" (click)="iniciar('arquivar')">Arquivar</button>
+    }
   </div>
   }
   <app-filiacao
@@ -225,9 +229,14 @@
     }@else if(modo()==='reativar'){
     <p>Confira o brinco no animal e digite o número lido.</p>
     <label>Brinco conferido<input formControlName="brinco" maxlength="40" required /></label>
-    }@else{
-    <label>Brinco<input formControlName="brinco" maxlength="40" required placeholder="Ex. 0047" /></label
-    ><label>Nome (opcional)<input formControlName="nome" maxlength="120" /></label
+    }@else{ @let deFora=selecionado()?.origem==='EXTERNO';
+    <label
+      >{{deFora?'Brinco (opcional)':'Brinco'}}<input
+        formControlName="brinco"
+        maxlength="40"
+        [required]="!deFora"
+        placeholder="Ex. 0047" /></label
+    ><label>{{deFora?'Nome':'Nome (opcional)'}}<input formControlName="nome" maxlength="120" /></label
     ><label
       >Sexo<select formControlName="sexo">
         <option value="">Não informado</option>

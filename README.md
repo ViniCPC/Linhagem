@@ -1,6 +1,6 @@
 # Caderno Rural · Rebanho Holandês
 
-Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. O banco começa vazio.
+Aplicação local em português para uma fazenda. A Sprint 1 entrega entrada, consulta da sessão, saída e administração de usuários. A Sprint 2 entrega a ficha do animal, com busca pelo brinco, correção com controle de versão, arquivamento, reativação e histórico. A Sprint 3 entrega a importação por CSV com prévia e a filiação declarada. A Sprint 4 entrega períodos de lactação, leite diário por animal, total do tanque e ocorrências sanitárias. A Sprint 5 entrega o catálogo de touros, os fornecedores e o estoque de doses por lote, com extrato e estorno. O banco começa vazio.
 
 ## Executar a partir de uma cópia limpa
 
@@ -39,7 +39,7 @@ Os brincos começam em 0501 e o 0047 fica livre para a demonstração. O comando
 
 ## Organização
 
-- `apps/api/src/modulos` contém identidade, rebanho e auditoria. NestJS aplica autorização global, validação estrita e tratamento de erros em `/api/v1`.
+- `apps/api/src/modulos` contém identidade, rebanho, produção, sanidade, estoque e auditoria. NestJS aplica autorização global, validação estrita e tratamento de erros em `/api/v1`.
 - `apps/api/src/plataforma` contém a configuração, a conexão Drizzle e o esquema PostgreSQL. O SQL e os metadados para as próximas migrações ficam em `apps/api/drizzle`. Após alterar o esquema, gere uma migração com `npm run db:generate` e revise o SQL.
 - `apps/web/src/app` contém as rotas Angular, o cliente HTTP de sessão, os formulários reativos e as telas. A fotografia da entrada é ilustrativa e foi gerada para o projeto.
 - `infra/compose.yaml` sobe as duas instâncias com volumes e verificação de saúde.
@@ -82,7 +82,7 @@ Exemplo de resposta a uma segunda criação com o mesmo brinco, HTTP 409.
 
 Entrada inválida retorna 400 com o campo recusado. Corpos JSON acima de 100 KB e arquivos CSV acima de 256 KB retornam 413.
 
-Listas retornam `itens`, `total`, `pagina` e `limite`, com 25 itens por padrão e máximo de 100. Usuários aceitam `ordenar=nome|email`. Animais aceitam `busca`, `situacao=ativos|arquivados|todos`, `sexo=F|M|DESCONHECIDO`, `lactacao=DOCUMENTADA|PENDENTE` e `ordenar=brinco|nome`. O desempate é por UUID. A lista traz somente animais do rebanho. Campos ausentes são nulos na API e aparecem como não informados na tela. A ficha conserva o UUID nas trocas de brinco.
+Listas retornam `itens`, `total`, `pagina` e `limite`, com 25 itens por padrão e máximo de 100. Usuários aceitam `ordenar=nome|email`. Animais aceitam `busca`, `situacao=ativos|arquivados|todos`, `sexo=F|M|DESCONHECIDO`, `lactacao=DOCUMENTADA|PENDENTE` e `ordenar=brinco|nome`. O desempate é por UUID. A lista traz somente animais do rebanho, salvo com `origem=EXTERNO|TODAS`. Campos ausentes são nulos na API e aparecem como não informados na tela. A ficha conserva o UUID nas trocas de brinco.
 
 Uma versão antiga retorna 409 com o código `VERSAO_DESATUALIZADA`. A tela oferece recarregar a ficha, mantém os campos digitados e atualiza os demais. Nascimento futuro, na data de America/Sao_Paulo, retorna 400.
 
@@ -142,6 +142,36 @@ Litros trafegam como texto decimal, com até duas casas.
 
 As consultas aceitam até 366 dias e, sem parâmetros, trazem os últimos 30. A resposta traz `totalLitros`, `diasMedidos` e `mediaLitros`. Um dia sem lançamento não entra na média. Um zero informado entra. Um segundo total no mesmo dia retorna 409 com `DIA_JA_LANCADO`.
 
+## Catálogo e estoque
+
+| Método    | Rota                     | Resultado                                                                                                 |
+| --------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| GET, POST | /fornecedores            | Lista com busca ou cadastra nome, documento e contato                                                     |
+| GET, POST | /touros                  | Lista com saldo e lotes ou cria o perfil comercial com central e codigo                                   |
+| GET, POST | /lotes                   | Filtra por touroId, fornecedorId e disponivel=true ou cria um lote com saldo zero                         |
+| GET       | /lotes/:id               | Saldo, custo, localização, entradas, saídas e indicação de divergência                                    |
+| PATCH     | /lotes/:id               | ADMIN corrige os dados com versao e motivo. Recusa saldo e, após o primeiro movimento, touro e fornecedor |
+| GET, POST | /lotes/:id/movimentos    | Extrato paginado ou novo movimento                                                                        |
+| POST      | /movimentos/:id/estornar | ADMIN cria o movimento inverso uma única vez, com motivo                                                  |
+| POST      | /lotes/:id/conciliar     | ADMIN encerra uma divergência com contagem e motivo                                                       |
+
+Um touro novo envia `nome`, `central` e `codigo` e cria uma ficha externa. Um animal já cadastrado envia `animalId` no lugar do nome.
+
+O custo usa `custoSituacao=DESCONHECIDO|INFORMADO|DOACAO`. `custoCentavos` é um inteiro e só acompanha `INFORMADO`.
+
+Movimento, estorno e conciliação exigem `Idempotency-Key` com um UUID por operação. A mesma chave com o mesmo conteúdo devolve o recibo original. Com outro conteúdo, retorna 409 com `CHAVE_REUTILIZADA`.
+
+```http
+POST /api/v1/lotes/{id}/movimentos
+Idempotency-Key: 6fb7a6e7-9d53-4a4b-8a9e-0d3c0c7b7a11
+
+{ "tipo": "ENTRADA", "quantidade": 10, "motivo": "Compra" }
+```
+
+Os tipos são `ENTRADA`, `SAIDA`, `AJUSTE_ENTRADA` e `AJUSTE_SAIDA`. Os ajustes exigem ADMIN. A quantidade é um inteiro positivo e o servidor define o sinal. Uma saída maior que o saldo retorna 409 com `SALDO_INSUFICIENTE` e não grava movimento.
+
+Se o saldo divergir da soma dos movimentos, as baixas do lote retornam 409 com `SALDO_DIVERGENTE` até a conciliação. As regras estão em [catálogo e estoque](docs/decisoes/catalogo-e-estoque.md).
+
 ## Sessões e operação
 
 As senhas usam Argon2id. O servidor guarda o resumo do identificador aleatório da sessão. O prazo é de 30 minutos sem requisições autenticadas e de 8 horas desde a entrada. Alterações de perfil, bloqueio e logout invalidam a sessão no servidor. O limite de entrada usa janelas de 15 minutos, com 10 tentativas por conta e 40 por IP da conexão. Ajuste esses valores após observar o uso na fazenda. A aplicação grava autor, instante, entidade, ação e motivo. A tela lembra o e-mail somente quando solicitado.
@@ -161,6 +191,6 @@ npm run test:navegador
 
 Cada suíte cria e encerra sua própria base em um servidor de teste. Os testes HTTP verificam autenticação, autorização, cookies, origem e CSRF, limite de tentativas, expiração, concorrência, migração repetida e falha da sonda de saúde. O teste de navegador usa o build e captura entrada em computador e celular e uma ficha fictícia em `.local/evidencias`. Para usar o Chrome já instalado, defina `PLAYWRIGHT_CHANNEL=chrome`. O workflow em `.github/workflows/verificar.yml` repete as verificações e disponibiliza as capturas como artefato.
 
-A suíte do rebanho cobre zeros à esquerda, duplicação, edição simultânea, arquivamento e as cargas de 10 e 200 fichas. As suítes de importação e genealogia cobrem arquivos inválidos, confirmações simultâneas, prévia expirada e ciclos com três ou mais gerações. As suítes de produção e sanidade cobrem intervalos, totais, lacunas, duplicidade por dia e correção simultânea.
+A suíte do rebanho cobre zeros à esquerda, duplicação, edição simultânea, arquivamento e as cargas de 10 e 200 fichas. As suítes de importação e genealogia cobrem arquivos inválidos, confirmações simultâneas, prévia expirada e ciclos com três ou mais gerações. As suítes de produção e sanidade cobrem intervalos, totais, lacunas, duplicidade por dia e correção simultânea. A suíte de estoque disputa a última dose com conexões reais, repete envios e compara o saldo com a soma dos movimentos.
 
-As próximas sprints do manual cobrem estoque, reprodução, documentos, relatórios e recuperação de cópias. As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.
+As próximas sprints do manual cobrem reprodução, documentos, relatórios e recuperação de cópias. As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.
