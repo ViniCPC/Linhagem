@@ -18,6 +18,7 @@ import { perfis, type Perfil } from '../../plataforma/schema';
 
 export const aparar = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
 export const opcional = () => ValidateIf((_obj, v: unknown) => v !== undefined);
+export const nulavel = () => ValidateIf((_obj, v: unknown) => v != null);
 export const DataCivil = () =>
   applyDecorators(Matches(/^\d{4}-\d{2}-\d{2}$/), IsDateString({ strict: true }));
 class EmailDto {

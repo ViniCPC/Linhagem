@@ -15,6 +15,8 @@ import {
   jsonb,
   check,
   numeric,
+  bigserial,
+  primaryKey,
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
@@ -221,4 +223,111 @@ export const ocorrencias = pgTable(
     versao: integer().notNull().default(1),
   },
   (t) => [index('ocorrencias_animal_idx').on(t.animalId, t.data)],
+);
+/** Recibo de cada intenção de escrita. Repetir a chave devolve a mesma resposta. */
+export const chavesIdempotencia = pgTable(
+  'chaves_idempotencia',
+  {
+    usuarioId: uuid('usuario_id')
+      .notNull()
+      .references(() => usuarios.id),
+    chave: uuid().notNull(),
+    resumo: varchar({ length: 64 }).notNull(),
+    resposta: jsonb(),
+    criadaEm: instante('criada_em').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.usuarioId, t.chave] })],
+);
+export const fornecedores = pgTable(
+  'fornecedores',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    nome: varchar({ length: 120 }).notNull(),
+    documento: varchar({ length: 14 }).unique(),
+    contato: varchar({ length: 120 }),
+  },
+  (t) => [uniqueIndex('fornecedores_nome_idx').on(sql`lower(${t.nome})`)],
+);
+/** Perfil comercial. A identidade do touro continua em animais. */
+export const touros = pgTable(
+  'touros',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    animalId: uuid('animal_id')
+      .notNull()
+      .unique()
+      .references(() => animais.id),
+    central: varchar({ length: 80 }).notNull(),
+    codigo: varchar({ length: 40 }).notNull(),
+  },
+  (t) => [uniqueIndex('touros_codigo_idx').on(sql`lower(${t.central})`, t.codigo)],
+);
+/** Zero informado e doação são custos conhecidos. Desconhecido não tem valor. */
+export const situacoesCusto = ['DESCONHECIDO', 'INFORMADO', 'DOACAO'] as const;
+export type SituacaoCusto = (typeof situacoesCusto)[number];
+export const situacaoCusto = pgEnum('situacao_custo', situacoesCusto);
+export const lotes = pgTable(
+  'lotes',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    touroId: uuid('touro_id')
+      .notNull()
+      .references(() => touros.id),
+    fornecedorId: uuid('fornecedor_id')
+      .notNull()
+      .references(() => fornecedores.id),
+    codigo: varchar({ length: 60 }).notNull(),
+    localizacao: varchar({ length: 120 }).notNull(),
+    custoSituacao: situacaoCusto('custo_situacao').notNull(),
+    custoCentavos: integer('custo_centavos'),
+    // Só o serviço de estoque altera o saldo, sempre junto de um movimento.
+    saldo: integer().notNull().default(0),
+    versao: integer().notNull().default(1),
+  },
+  (t) => [
+    uniqueIndex('lotes_codigo_idx').on(t.fornecedorId, t.touroId, t.codigo),
+    index('lotes_touro_idx').on(t.touroId),
+    check('lotes_saldo', sql`${t.saldo} >= 0`),
+    check(
+      'lotes_custo',
+      sql`(${t.custoSituacao} = 'DESCONHECIDO') = (${t.custoCentavos} is null) and (${t.custoSituacao} <> 'DOACAO' or ${t.custoCentavos} = 0) and ${t.custoCentavos} >= 0`,
+    ),
+  ],
+);
+export const tiposMovimento = ['ENTRADA', 'SAIDA', 'AJUSTE_ENTRADA', 'AJUSTE_SAIDA', 'ESTORNO'] as const;
+export type TipoMovimento = (typeof tiposMovimento)[number];
+export const tipoMovimento = pgEnum('tipo_movimento', tiposMovimento);
+/** Extrato. Um movimento nunca é alterado. Correções entram como novos movimentos. */
+export const movimentos = pgTable(
+  'movimentos',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    ordem: bigserial({ mode: 'number' }).notNull(),
+    loteId: uuid('lote_id')
+      .notNull()
+      .references(() => lotes.id),
+    tipo: tipoMovimento().notNull(),
+    /** Quantidade com sinal. O sinal vem do tipo. */
+    variacao: integer().notNull(),
+    saldoApos: integer('saldo_apos').notNull(),
+    motivo: varchar({ length: 300 }).notNull(),
+    estornaId: uuid('estorna_id')
+      .unique('movimentos_estorno_unico')
+      .references((): AnyPgColumn => movimentos.id),
+    // A Sprint 6 acrescenta a referência à inseminação.
+    inseminacaoId: uuid('inseminacao_id'),
+    autorId: uuid('autor_id')
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: instante('criado_em').notNull().defaultNow(),
+  },
+  (t) => [
+    index('movimentos_lote_idx').on(t.loteId, t.ordem),
+    check('movimentos_saldo', sql`${t.saldoApos} >= 0`),
+    check('movimentos_estorno', sql`(${t.tipo} = 'ESTORNO') = (${t.estornaId} is not null)`),
+    check(
+      'movimentos_sinal',
+      sql`${t.variacao} <> 0 and case when ${t.tipo} in ('ENTRADA', 'AJUSTE_ENTRADA') then ${t.variacao} > 0 when ${t.tipo} in ('SAIDA', 'AJUSTE_SAIDA') then ${t.variacao} < 0 else true end`,
+    ),
+  ],
 );

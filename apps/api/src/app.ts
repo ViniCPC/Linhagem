@@ -7,6 +7,7 @@ import { Erros, falha, identificar, SemNulos } from './plataforma/http';
 import { Acesso } from './modulos/identidade/acesso.guard';
 import { IdentidadeModule } from './modulos/identidade/identidade.module';
 import { limiteBytes } from './modulos/importacao/csv';
+import { EstoqueModule } from './modulos/estoque/estoque.module';
 import { ImportacaoModule } from './modulos/importacao/importacao.module';
 import { ProducaoModule } from './modulos/producao/producao.module';
 import { SanidadeModule } from './modulos/sanidade/sanidade.module';
@@ -31,6 +32,7 @@ class SaudeController {
     ImportacaoModule,
     ProducaoModule,
     SanidadeModule,
+    EstoqueModule,
   ],
   controllers: [SaudeController],
 })

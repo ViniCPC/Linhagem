@@ -26,7 +26,7 @@ export class AnimaisService {
   listar(q: Busca) {
     const lactacao = q.lactacao && (q.lactacao === 'PENDENTE' ? comPendencia : emLactacao());
     const filtro = and(
-      eq(animais.origem, 'REBANHO'),
+      q.origem === 'TODAS' ? undefined : eq(animais.origem, q.origem as Animal['origem']),
       lactacao || undefined,
       q.situacao === 'todos' ? undefined : eq(animais.arquivado, q.situacao === 'arquivados'),
       q.busca
@@ -88,6 +88,22 @@ export class AnimaisService {
       if (!novo) throw duplicado();
       return novo;
     });
+  }
+  /** Identidade de um animal de fora. Não entra no efetivo da fazenda. */
+  async criarExterno(
+    tx: Transacao,
+    dados: Pick<typeof animais.$inferInsert, 'nome' | 'sexo' | 'raca' | 'nascimento'>,
+    autorId: string,
+  ) {
+    recusarFuturo(dados.nascimento);
+    const [novo] = await tx
+      .insert(animais)
+      .values({ ...dados, origem: 'EXTERNO' })
+      .returning();
+    await auditar(tx, autorId, 'animais', novo.id, 'CADASTRO', 'Animal externo cadastrado', {
+      depois: novo,
+    });
+    return novo;
   }
   async brincosEmUso(tx: Transacao, brincos: string[]) {
     if (!brincos.length) return new Set<string | null>();
@@ -226,7 +242,19 @@ export class AnimaisService {
     try {
       // Sexo e nascimento podem contradizer a filiação já registrada.
       const familia = campos.sexo !== undefined || campos.nascimento !== undefined;
-      return await this.gravar(id, versao, motivo, req, 'CORRECAO', () => campos, familia);
+      return await this.gravar(
+        id,
+        versao,
+        motivo,
+        req,
+        'CORRECAO',
+        (atual) => {
+          if (atual.origem === 'EXTERNO' && campos.nome === null)
+            throw falha(400, 'NOME_OBRIGATORIO', 'Informe o nome do animal externo.', 'nome');
+          return campos;
+        },
+        familia,
+      );
     } catch (erro) {
       if (violou(erro, 'animais_brinco_local_idx')) throw duplicado();
       throw erro;
@@ -234,6 +262,8 @@ export class AnimaisService {
   }
   arquivar(id: string, dto: ArquivarAnimal, req: Pedido) {
     return this.gravar(id, dto.versao, dto.motivo, req, 'ARQUIVAMENTO', (atual) => {
+      if (atual.origem === 'EXTERNO')
+        throw falha(409, 'ANIMAL_EXTERNO', 'Animais externos não fazem parte do efetivo a arquivar.');
       if (atual.arquivado) throw falha(409, 'JA_ARQUIVADO', 'Esta ficha já está arquivada.');
       return { arquivado: true };
     });

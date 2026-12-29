@@ -1,7 +1,14 @@
 import { eq, sql } from 'drizzle-orm';
 import type { Transacao } from '../../plataforma/banco';
 import { falha } from '../../plataforma/http';
-import { animais, lactacoes, lactacoesPendentes, ocorrencias, producoes } from '../../plataforma/schema';
+import {
+  animais,
+  lactacoes,
+  lactacoesPendentes,
+  ocorrencias,
+  producoes,
+  touros,
+} from '../../plataforma/schema';
 import { dataNaFazenda } from '../../plataforma/tempo';
 
 /** Animal com período documentado que inclui o dia de hoje. */
@@ -36,6 +43,9 @@ export async function conferirLancamentos(tx: Transacao, ficha: typeof animais.$
   ];
   if (ficha.sexo === 'M' && (leite.data || periodo.data || pendente.data))
     throw falha(409, 'REGISTRO_INCOERENTE', 'Há registros de leite ou lactação nesta ficha.', 'sexo');
+  const [touro] = await tx.select({ id: touros.id }).from(touros).where(eq(touros.animalId, ficha.id));
+  if (touro && ficha.sexo !== 'M')
+    throw falha(409, 'REGISTRO_INCOERENTE', 'Este animal é um touro do catálogo.', 'sexo');
   const datas = [leite, saude, periodo, pendente].flatMap((r) => (r.data ? [r.data] : [])).sort();
   if (ficha.nascimento && datas[0] && datas[0] < ficha.nascimento)
     throw falha(

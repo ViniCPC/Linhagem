@@ -1,11 +1,10 @@
 import { Transform } from 'class-transformer';
 import { IsIn, IsInt, IsString, IsUUID, Length, MaxLength, Min, ValidateIf } from 'class-validator';
 import { racas, sexos, type Sexo } from '../../plataforma/schema';
-import { DataCivil, aparar, opcional, Pagina } from '../identidade/dto';
+import { DataCivil, aparar, nulavel, opcional, Pagina } from '../identidade/dto';
 export const normalizarBrinco = (s: string) => s.trim().toUpperCase();
 const brinco = () =>
   Transform(({ value }) => (typeof value === 'string' ? normalizarBrinco(value) : value));
-const nulavel = () => ValidateIf((_o, v) => v != null);
 class DadosAnimal {
   @nulavel() @aparar() @Length(1, 120) nome?: string | null;
   @nulavel() @IsIn(sexos) sexo?: Sexo | null;
@@ -42,5 +41,6 @@ export class Busca extends Pagina {
   @IsIn(['ativos', 'arquivados', 'todos']) situacao = 'ativos';
   @opcional() @IsIn([...sexos, 'DESCONHECIDO']) sexo?: Sexo | 'DESCONHECIDO';
   @opcional() @IsIn(['DOCUMENTADA', 'PENDENTE']) lactacao?: 'DOCUMENTADA' | 'PENDENTE';
+  @IsIn(['REBANHO', 'EXTERNO', 'TODAS']) origem = 'REBANHO';
   @IsIn(['brinco', 'nome']) ordenar = 'brinco';
 }

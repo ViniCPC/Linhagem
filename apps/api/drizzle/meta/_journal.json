@@ -29,6 +29,13 @@
       "when": 1798500028410,
       "tag": "0003_producao_sanidade",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798505113928,
+      "tag": "0004_estoque",
+      "breakpoints": true
     }
   ]
 }
