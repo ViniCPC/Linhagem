@@ -40,6 +40,7 @@ export class NovaInseminacao {
   @nulavel() @aparar() @Length(1, 200) referencia?: string | null;
 }
 export class NovoResultado {
+  @opcional() @IsUUID() retificaId?: string;
   @DataCivil() data!: string;
   @IsIn(situacoesResultado) resultado!: SituacaoResultado;
   @nulavel() @aparar() @Length(1, 1000) observacao?: string | null;

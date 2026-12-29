@@ -47,9 +47,11 @@ export class Reproducao {
   readonly formResultado = this.construtor.group({
     data: [hoje()],
     resultado: ['' as Resultado | ''],
+    retificaId: [''],
     responsavel: [''],
     observacao: [''],
   });
+  readonly formCancelarParto = this.construtor.group({ motivo: [''] });
   readonly formCancelar = this.construtor.group({ motivo: [''], dose: ['' as '' | 'USADA' | 'VOLTA'] });
   editando(acao: Acao, id: string) {
     const a = this.aberto();
@@ -60,6 +62,7 @@ export class Reproducao {
     this.erro.set('');
     this.formResultado.reset({ data: hoje() });
     this.formCancelar.reset();
+    this.formCancelarParto.reset();
     this.aberto.set({ acao, id });
   }
   concluir(aviso: string) {
@@ -81,6 +84,10 @@ export class Reproducao {
       this.ocupado.set(false);
     }
   }
+  retificaveis(i: Inseminacao) {
+    const corrigidos = new Set(i.resultados.map((r) => r.retificaId));
+    return i.resultados.filter((r) => !corrigidos.has(r.id));
+  }
   informar(i: Inseminacao) {
     const v = this.formResultado.getRawValue();
     if (!v.data || v.data > hoje()) this.erro.set('Informe uma data que não esteja no futuro.');
@@ -90,7 +97,12 @@ export class Reproducao {
     else
       void this.enviar(
         `/inseminacoes/${i.id}/resultados`,
-        { ...v, responsavel: v.responsavel.trim(), observacao: v.observacao.trim() || null },
+        {
+          ...v,
+          retificaId: v.retificaId || undefined,
+          responsavel: v.responsavel.trim(),
+          observacao: v.observacao.trim() || null,
+        },
         'Resultado gravado.',
       );
   }
@@ -114,7 +126,7 @@ export class Reproducao {
       );
   }
   cancelarParto(p: Parto) {
-    const motivo = this.formCancelar.getRawValue().motivo.trim();
+    const motivo = this.formCancelarParto.getRawValue().motivo.trim();
     if (!motivo) this.erro.set('Informe o motivo.');
     else
       void this.enviar(

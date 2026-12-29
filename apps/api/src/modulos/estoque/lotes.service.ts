@@ -75,7 +75,7 @@ export const filtroLotes = (q: ListarLotes) =>
   and(
     q.touroId ? eq(lotes.touroId, q.touroId) : undefined,
     q.fornecedorId ? eq(lotes.fornecedorId, q.fornecedorId) : undefined,
-    q.disponivel ? gt(lotes.saldo, 0) : undefined,
+    q.disponivel ? and(eq(lotes.ativo, true), gt(lotes.saldo, 0)) : undefined,
   );
 @Injectable()
 export class LotesService {
@@ -86,6 +86,7 @@ export class LotesService {
     localizacao: lotes.localizacao,
     custoSituacao: lotes.custoSituacao,
     custoCentavos: lotes.custoCentavos,
+    ativo: lotes.ativo,
     saldo: lotes.saldo,
     versao: lotes.versao,
     touro: {
@@ -372,11 +373,12 @@ export class LotesService {
    */
   async reservar(tx: Transacao, loteId: string) {
     const [lote] = await tx
-      .select({ touroId: lotes.touroId, codigo: lotes.codigo })
+      .select({ touroId: lotes.touroId, codigo: lotes.codigo, ativo: lotes.ativo })
       .from(lotes)
       .where(eq(lotes.id, loteId))
       .for('update');
     if (!lote) throw referenciaAusente('loteId');
+    if (!lote.ativo) throw falha(409, 'LOTE_INATIVO', 'Este lote está inativo.', 'loteId');
     return lote;
   }
   /** Devolve ao lote a dose baixada por uma inseminação. */

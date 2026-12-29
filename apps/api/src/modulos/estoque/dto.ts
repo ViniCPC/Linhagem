@@ -1,5 +1,16 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsInt, IsString, IsUUID, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 import { racas, situacoesCusto, type SituacaoCusto } from '../../plataforma/schema';
 import { aparar, DataCivil, nulavel, opcional, Pagina } from '../identidade/dto';
 
@@ -37,6 +48,7 @@ export class NovoLote {
   @nulavel() @IsInt() @Min(0) @Max(100000000) custoCentavos?: number | null;
 }
 export class AlterarLote {
+  @opcional() @IsBoolean() ativo?: boolean;
   @opcional() @IsUUID() touroId?: string;
   @opcional() @IsUUID() fornecedorId?: string;
   @opcional() @codigo() @Length(1, 60) codigo?: string;

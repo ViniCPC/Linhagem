@@ -31,6 +31,10 @@
   @if(i.referencia){<small>Fonte: {{i.referencia}}</small>} @for(r of i.resultados;track r.id){
   <p>
     <strong>{{nomes[r.resultado]}}</strong> em {{dia(r.data)}}{{r.observacao?'. '+r.observacao:''}}
+    @if(r.retificaId){@for(anterior of i.resultados;track
+    anterior.id){@if(anterior.id===r.retificaId){<small
+      >Retifica {{nomes[anterior.resultado]}} de {{dia(anterior.data)}}</small
+    >}}}
     <small>Informado por {{r.responsavel}} · Lançado por {{r.autor}}</small>
   </p>
   }@empty{ @if(!i.canceladaEm){
@@ -52,6 +56,14 @@
         </select></label
       >
     </div>
+    @if(podeCorrigir()&&i.resultados.length){<label
+      >Retificar registro<select formControlName="retificaId">
+        <option value="">Novo resultado</option>
+        @for(r of retificaveis(i);track r.id){
+        <option [value]="r.id">{{dia(r.data)}} · {{nomes[r.resultado]}} · {{r.responsavel}}</option>
+        }
+      </select></label
+    >}
     <label>Quem informou<input formControlName="responsavel" maxlength="120" /></label>
     <label
       >{{formResultado.controls.resultado.value==='OUTRO'?'Descrição':'Observação (opcional)'}}<input
@@ -136,7 +148,7 @@
   >} @if(p.observacao){<small>{{p.observacao}}</small>} @if(p.canceladoEm){<small
     >Cancelado em {{quando(p.canceladoEm)}} por {{p.canceladoPor}}. {{p.cancelamentoMotivo}}</small
   >}@else{ <small>Lançado por {{p.autor}}</small> @if(editando('cancelarParto',p.id)){
-  <form class="stack lancamento" [formGroup]="formCancelar" (ngSubmit)="cancelarParto(p)">
+  <form class="stack lancamento" [formGroup]="formCancelarParto" (ngSubmit)="cancelarParto(p)">
     <p class="nota">A mãe, o pai e o nascimento que este parto gravou nas crias serão desfeitos.</p>
     <label>Motivo do cancelamento<input formControlName="motivo" maxlength="300" /></label>
     @if(erro()){

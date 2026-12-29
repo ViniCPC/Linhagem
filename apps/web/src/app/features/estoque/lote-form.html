@@ -57,8 +57,8 @@
     /></label>
     }
   </div>
-  @if(l){<label>Motivo da correção<input formControlName="motivo" maxlength="300" /></label>}
-  @if(erro()){
+  @if(l){<label><input type="checkbox" formControlName="ativo" /> Disponível para inseminação</label
+  ><label>Motivo da correção<input formControlName="motivo" maxlength="300" /></label>} @if(erro()){
   <div class="alerta" role="alert">
     {{erro()}} @if(conflito()){<button type="button" class="text-btn" (click)="recarregar()">
       Recarregar lote</button

@@ -42,6 +42,7 @@ const entidades: Record<string, string> = {
 const acoes: Record<string, string> = {
   CADASTRO: 'Cadastro',
   CORRECAO: 'Correção',
+  RETIFICACAO: 'Retificação',
   CANCELAMENTO: 'Cancelamento',
   FILIACAO: 'Filiação',
   ARQUIVAMENTO: 'Arquivamento',

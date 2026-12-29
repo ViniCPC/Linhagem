@@ -40,6 +40,7 @@ export type Fato =
       'RESULTADO',
       {
         resultado: Resultado;
+        retificaId: string | null;
         observacao: string | null;
         responsavel: string;
         inseminadaEm: string | null;
@@ -94,7 +95,8 @@ export function descreverFato(f: Fato): { titulo: string; texto: string } {
       const d = f.detalhes;
       return {
         titulo: juntar(
-          'Resultado informado: ' + nomesResultados[d.resultado].toLowerCase(),
+          (d.retificaId ? 'Retificação de resultado · ' : 'Resultado informado: ') +
+            nomesResultados[d.resultado].toLowerCase(),
           d.cancelada && 'Inseminação cancelada',
         ),
         texto: juntar(

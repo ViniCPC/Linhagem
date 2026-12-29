@@ -19,6 +19,7 @@ const valores = (l: Lote) => ({
   fornecedorId: l.fornecedor.id,
   codigo: l.codigo,
   localizacao: l.localizacao,
+  ativo: l.ativo,
   custoSituacao: l.custoSituacao,
   custo:
     l.custoSituacao === 'INFORMADO' ? ((l.custoCentavos ?? 0) / 100).toFixed(2).replace('.', ',') : '',
@@ -53,6 +54,7 @@ export class LoteForm implements OnInit {
     fornecedorId: [''],
     codigo: [''],
     localizacao: [''],
+    ativo: [true],
     custoSituacao: ['DESCONHECIDO' as SituacaoCusto],
     custo: [''],
     motivo: [''],
@@ -103,6 +105,7 @@ export class LoteForm implements OnInit {
         base
           ? this.http.patch<{ id: string }>(`${api}/lotes/${base.id}`, {
               ...dados,
+              ativo: v.ativo,
               versao: base.versao,
               motivo: v.motivo.trim(),
             })

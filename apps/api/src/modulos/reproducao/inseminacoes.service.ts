@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -94,6 +95,7 @@ export class InseminacoesService {
       ? await tx
           .select({
             id: resultados.id,
+            retificaId: resultados.retificaId,
             inseminacaoId: resultados.inseminacaoId,
             data: resultados.data,
             resultado: resultados.resultado,
@@ -166,10 +168,7 @@ export class InseminacoesService {
         const lote = loteId ? await this.lotes.reservar(tx, loteId) : null;
         const touroId = lote ? lote.touroId : (dto.touroId ?? null);
         if (touroId && !lote) await this.conferirTouro(tx, touroId);
-        const [evento] = await tx
-          .insert(inseminacoes)
-          .values({ matrizId, origem, data, loteId, touroId, referencia, autorId: req.ator.id })
-          .returning();
+        const id = randomUUID();
         const nome = [matriz.brinco, matriz.nome].filter(Boolean).join(' · ');
         const baixa = loteId
           ? await this.lotes.movimentar(
@@ -179,11 +178,15 @@ export class InseminacoesService {
                 tipo: 'SAIDA',
                 variacao: -1,
                 motivo: `Inseminação de ${nome} em ${data!.split('-').reverse().join('/')}`,
-                inseminacaoId: evento.id,
+                inseminacaoId: id,
               },
               req.ator,
             )
           : null;
+        const [evento] = await tx
+          .insert(inseminacoes)
+          .values({ id, matrizId, origem, data, loteId, touroId, referencia, autorId: req.ator.id })
+          .returning();
         await auditar(
           tx,
           req.ator.id,
@@ -217,11 +220,11 @@ export class InseminacoesService {
     return evento;
   }
   incluirResultado(id: string, dto: NovoResultado, req: Pedido) {
-    const { data, resultado, responsavel, observacao = null } = dto;
+    const { retificaId, data, resultado, responsavel, observacao = null } = dto;
     if (resultado === 'OUTRO' && !observacao)
       throw falha(400, 'RESULTADO_SEM_DESCRICAO', 'Descreva o resultado informado.', 'observacao');
     return this.banco.db.transaction(async (tx) => {
-      await confirmarEscrita(tx, req, ['ADMIN', 'OPERADOR']);
+      await confirmarEscrita(tx, req, retificaId ? ['ADMIN'] : ['ADMIN', 'OPERADOR']);
       const evento = await this.travar(tx, id);
       if (!evento) throw ausente();
       if (evento.canceladaEm)
@@ -231,6 +234,17 @@ export class InseminacoesService {
       if (evento.data && data < evento.data)
         throw falha(400, 'DATA_ANTES_INSEMINACAO', 'A data é anterior à inseminação.', 'data');
       const anteriores = await tx.select().from(resultados).where(eq(resultados.inseminacaoId, id));
+      if (retificaId) {
+        if (!anteriores.some((r) => r.id === retificaId))
+          throw falha(
+            400,
+            'REFERENCIA_INVALIDA',
+            'Escolha um resultado desta inseminação.',
+            'retificaId',
+          );
+        if (anteriores.some((r) => r.retificaId === retificaId))
+          throw falha(409, 'JA_RETIFICADO', 'Este resultado já foi retificado.');
+      }
       if (
         anteriores.some(
           (r) =>
@@ -243,11 +257,27 @@ export class InseminacoesService {
         throw falha(409, 'RESULTADO_REPETIDO', 'Este resultado já foi registrado.');
       const [novo] = await tx
         .insert(resultados)
-        .values({ inseminacaoId: id, data, resultado, responsavel, observacao, autorId: req.ator.id })
+        .values({
+          retificaId,
+          inseminacaoId: id,
+          data,
+          resultado,
+          responsavel,
+          observacao,
+          autorId: req.ator.id,
+        })
         .returning();
-      await auditar(tx, req.ator.id, 'resultados', novo.id, 'CADASTRO', 'Resultado informado', {
-        depois: novo,
-      });
+      await auditar(
+        tx,
+        req.ator.id,
+        'resultados',
+        novo.id,
+        retificaId ? 'RETIFICACAO' : 'CADASTRO',
+        retificaId ? 'Resultado retificado' : 'Resultado informado',
+        {
+          depois: novo,
+        },
+      );
       return novo;
     });
   }

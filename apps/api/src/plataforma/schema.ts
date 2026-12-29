@@ -283,6 +283,7 @@ export const lotes = pgTable(
     localizacao: varchar({ length: 120 }).notNull(),
     custoSituacao: situacaoCusto('custo_situacao').notNull(),
     custoCentavos: integer('custo_centavos'),
+    ativo: boolean().notNull().default(true),
     // Só o serviço de estoque altera o saldo, sempre junto de um movimento.
     saldo: integer().notNull().default(0),
     versao: integer().notNull().default(1),
@@ -388,6 +389,9 @@ export const resultados = pgTable(
       .notNull()
       .references(() => inseminacoes.id),
     data: date().notNull(),
+    retificaId: uuid('retifica_id')
+      .references((): AnyPgColumn => resultados.id)
+      .unique(),
     resultado: situacaoResultado().notNull(),
     observacao: varchar({ length: 1000 }),
     responsavel: varchar({ length: 120 }).notNull(),

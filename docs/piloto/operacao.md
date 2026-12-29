@@ -78,12 +78,20 @@ A API não inicia se faltar uma migração. Duas migrações simultâneas espera
 
 Volte apenas o aplicativo quando a versão anterior aceitar a estrutura atual. Troque `VERSAO` pelo número anterior e execute `docker compose up -d --wait app`. Não execute a migração da versão anterior.
 
-| Aplicativo          | Última migração própria   | Aceita também                                         |
-| ------------------- | ------------------------- | ----------------------------------------------------- |
-| 0.8.0               | `0007_auditoria_por_data` | Primeira versão com imagem. Não há anterior publicada |
-| Sprint 7, `68d54fd` | `0006_documentos`         | `0007`, com leitura e gravação ensaiadas              |
+| Aplicativo                               | Última migração própria   | Aceita também                                               |
+| ---------------------------------------- | ------------------------- | ----------------------------------------------------------- |
+| Candidata com os testes das oito sprints | `0008_lote_retificacao`   | Retorno da API a `8623da6` ensaiado com as condições abaixo |
+| 0.8.0, `8623da6`                         | `0007_auditoria_por_data` | `0008` apenas sem lotes inativos nem retificações           |
+| Sprint 7, `68d54fd`                      | `0006_documentos`         | `0007`, com leitura e gravação ensaiadas                    |
 
-Acrescente uma linha a cada versão, depois de ensaiar o retorno em ambiente isolado.
+Antes de retornar de `0008` para `8623da6`, pause as escritas e confira o resultado da consulta na cópia de ensaio. Se qualquer contagem for positiva, interrompa a troca. A versão anterior permitiria consumir lotes inativos e exibiria as retificações sem indicar qual resultado corrigem.
+
+```sql
+select (select count(*) from lotes where not ativo) as inativos,
+       (select count(*) from resultados_inseminacao where retifica_id is not null) as retificacoes;
+```
+
+Mesmo com ambas as contagens em zero, confira o esquema, a saúde, o login, o histórico e o extrato antes de retomar as escritas. A [medição da candidata](../testes/caderno.md) cobre o serviço da API em ambiente de teste. Acrescente uma linha a cada versão, depois de ensaiar o retorno em ambiente isolado.
 
 Se a versão anterior não aceitar a estrutura, será preciso restaurar o banco. Tudo o que entrou depois da cópia fica fora dela. Preserve assim:
 

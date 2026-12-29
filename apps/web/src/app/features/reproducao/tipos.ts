@@ -24,6 +24,7 @@ export interface Inseminacao {
   resultados: {
     id: string;
     data: string;
+    retificaId: string | null;
     resultado: Resultado;
     observacao: string | null;
     responsavel: string;

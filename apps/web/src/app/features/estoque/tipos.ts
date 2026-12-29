@@ -29,6 +29,7 @@ export interface Lote extends Custo {
   id: string;
   codigo: string;
   localizacao: string;
+  ativo: boolean;
   saldo: number;
   versao: number;
   touro: Pick<Touro, 'id' | 'animalId' | 'nome' | 'brinco' | 'central' | 'codigo'>;

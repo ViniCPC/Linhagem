@@ -7,6 +7,7 @@ import { createServer, type AddressInfo } from 'node:net';
 import { sql } from 'drizzle-orm';
 import { verificarPublicacao } from '../src/cli/publicacao';
 import { UsuariosService } from '../src/modulos/identidade/usuarios.service';
+import { situacaoDoEsquema } from '../src/plataforma/esquema';
 import { versao } from '../src/plataforma/config';
 import { prepararBase } from './base';
 
@@ -143,7 +144,9 @@ test('a versão não inicia com migração pendente nem com configuração inseg
   try {
     const pendente = await iniciar(outra);
     assert.equal(pendente.codigo, 1);
-    assert.match(pendente.saida, /Faltam migrações neste banco: 0007_/);
+    const { pendentes } = await situacaoDoEsquema(base.banco.pool);
+    assert.equal(pendentes.length, 1);
+    assert.ok(pendente.saida.includes('Faltam migrações neste banco: ' + pendentes[0]));
   } finally {
     const { id, hash, created_at } = rows[0] as { id: number; hash: string; created_at: string };
     await base.banco.db.execute(

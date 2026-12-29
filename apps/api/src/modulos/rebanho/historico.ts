@@ -42,7 +42,7 @@ const fatos = (id: string) => sql`
   where i.matriz_id = ${id}
   union all
   select r.id, 'RESULTADO', r.data, null, r.autor_id, null, null,
-    jsonb_build_object('resultado', r.resultado, 'observacao', r.observacao, 'responsavel', r.responsavel,
+    jsonb_build_object('retificaId',r.retifica_id,'resultado', r.resultado, 'observacao', r.observacao, 'responsavel', r.responsavel,
       'inseminacaoId', i.id, 'inseminadaEm', i.data, 'cancelada', i.cancelada_em is not null)
   from resultados_inseminacao r join inseminacoes i on i.id = r.inseminacao_id
   where i.matriz_id = ${id}
