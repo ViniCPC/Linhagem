@@ -17,6 +17,7 @@ import { Acesso } from '../identidade/acesso.guard';
 import { Pagina } from '../identidade/dto';
 import { AlterarAnimal, ArquivarAnimal, Busca, CriarAnimal, Filiacao, ReativarAnimal } from './dto';
 import { AnimaisService } from './animais.service';
+import { NascimentosService } from './nascimentos.service';
 @Controller('animais')
 class AnimaisController {
   constructor(private readonly animais: AnimaisService) {}
@@ -67,5 +68,9 @@ class AnimaisController {
     return this.animais.reativar(id, dto, req);
   }
 }
-@Module({ controllers: [AnimaisController], providers: [AnimaisService], exports: [AnimaisService] })
+@Module({
+  controllers: [AnimaisController],
+  providers: [AnimaisService, NascimentosService],
+  exports: [AnimaisService, NascimentosService],
+})
 export class RebanhoModule {}

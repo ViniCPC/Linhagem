@@ -95,7 +95,7 @@ export class MedicoesService {
   lancarProducao(animalId: string, dto: LancarProducao, req: Pedido) {
     return this.banco.db.transaction(async (tx) => {
       await confirmarEscrita(tx, req, ['ADMIN', 'OPERADOR']);
-      await this.animais.conferirRegistro(tx, animalId, dto.data, { leite: true });
+      await this.animais.conferirRegistro(tx, animalId, dto.data, { femea: true });
       const [nova] = await tx
         .insert(producoes)
         .values({ ...dto, animalId, autorId: req.ator.id })
@@ -116,7 +116,7 @@ export class MedicoesService {
         const [lida] = await tx.select().from(producoes).where(eq(producoes.id, id));
         if (!lida) throw ausente();
         await this.animais.conferirRegistro(tx, lida.animalId, dto.data ?? lida.data, {
-          leite: true,
+          femea: true,
           novo: false,
         });
         const [antes] = await tx.select().from(producoes).where(eq(producoes.id, id)).for('update');

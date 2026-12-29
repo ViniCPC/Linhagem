@@ -322,12 +322,13 @@ test('filtra lotes e soma doses por touro', async () => {
 });
 test('baixa de inseminação só é devolvida pelo fluxo próprio', async () => {
   const id = await comLote(3);
-  const saida = await mover(id, 'SAIDA', 1);
-  await api.base.banco.db
-    .update(movimentos)
-    .set({ inseminacaoId: randomUUID() })
-    .where(eq(movimentos.id, saida.id));
-  assert.equal((await estornar(saida.id, 409)).codigo, 'MOVIMENTO_DE_INSEMINACAO');
+  const matriz = await api.criar({ brinco: 'I1', sexo: 'F' });
+  const { movimento } = await comChave(
+    '/inseminacoes',
+    { matrizId: matriz.id, loteId: id, origem: 'ATUAL', data: '2026-01-10' },
+    201,
+  );
+  assert.equal((await estornar(movimento.id, 409)).codigo, 'MOVIMENTO_DE_INSEMINACAO');
   assert.equal((await ler('/lotes/' + id)).saldo, 2);
 });
 test('todo saldo armazenado é igual à soma assinada dos movimentos', async () => {

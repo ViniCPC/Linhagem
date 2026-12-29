@@ -7,6 +7,7 @@ import { idempotente } from '../../plataforma/idempotencia';
 import {
   animais,
   fornecedores,
+  inseminacoes,
   lotes,
   movimentos,
   touros,
@@ -41,7 +42,7 @@ const sinais: Record<TipoAvulso, 1 | -1> = {
 const loteAusente = () => falha(404, 'LOTE_AUSENTE', 'Lote não encontrado.');
 const loteRepetido = () =>
   falha(409, 'LOTE_EXISTENTE', 'Já existe este código para o mesmo touro e fornecedor.', 'codigo');
-const referenciaAusente = (campo: 'touroId' | 'fornecedorId') =>
+const referenciaAusente = (campo: 'touroId' | 'fornecedorId' | 'loteId') =>
   falha(400, 'REFERENCIA_AUSENTE', 'Escolha um cadastro existente.', campo);
 
 /** Custo desconhecido não tem valor. Doação custa zero. Os demais exigem o valor informado. */
@@ -233,12 +234,14 @@ export class LotesService {
           movimento: movimentos,
           autor: usuarios.nome,
           estornadoPor: estorno.id,
+          matrizId: inseminacoes.matrizId,
           tipoOriginal: original.tipo,
         })
         .from(movimentos)
         .innerJoin(usuarios, eq(movimentos.autorId, usuarios.id))
         .leftJoin(estorno, eq(estorno.estornaId, movimentos.id))
         .leftJoin(original, eq(movimentos.estornaId, original.id))
+        .leftJoin(inseminacoes, eq(movimentos.inseminacaoId, inseminacoes.id))
         .where(eq(movimentos.loteId, id))
         .orderBy(desc(movimentos.ordem))
         .limit(q.limite)
@@ -336,20 +339,51 @@ export class LotesService {
             'ESTORNO_DE_ESTORNO',
             'Um estorno não é estornado. Registre um novo movimento.',
           );
-        await this.travar(tx, original.loteId);
-        const [repetido] = await tx
-          .select({ id: movimentos.id })
-          .from(movimentos)
-          .where(eq(movimentos.estornaId, id));
-        if (repetido) throw falha(409, 'JA_ESTORNADO', 'Este movimento já foi estornado.');
-        return this.movimentar(
-          tx,
-          original.loteId,
-          { tipo: 'ESTORNO', variacao: -original.variacao, motivo: dto.motivo, estornaId: id },
-          req.ator,
-        );
+        return this.reverter(tx, original, dto.motivo, req.ator);
       });
     });
+  }
+  private async reverter(tx: Transacao, original: Movimento, motivo: string, ator: Pedido['ator']) {
+    await this.travar(tx, original.loteId);
+    const [repetido] = await tx
+      .select({ id: movimentos.id })
+      .from(movimentos)
+      .where(eq(movimentos.estornaId, original.id));
+    if (repetido) throw falha(409, 'JA_ESTORNADO', 'Este movimento já foi estornado.');
+    return this.movimentar(
+      tx,
+      original.loteId,
+      {
+        tipo: 'ESTORNO',
+        variacao: -original.variacao,
+        motivo,
+        estornaId: original.id,
+        inseminacaoId: original.inseminacaoId,
+      },
+      ator,
+    );
+  }
+  /**
+   * Trava e identifica o lote citado por outro módulo. A trava precisa vir antes de gravar um
+   * registro que aponte para o lote. Na ordem inversa, duas transações esperariam uma pela outra.
+   */
+  async reservar(tx: Transacao, loteId: string) {
+    const [lote] = await tx
+      .select({ touroId: lotes.touroId, codigo: lotes.codigo })
+      .from(lotes)
+      .where(eq(lotes.id, loteId))
+      .for('update');
+    if (!lote) throw referenciaAusente('loteId');
+    return lote;
+  }
+  /** Devolve ao lote a dose baixada por uma inseminação. */
+  async devolverDose(tx: Transacao, inseminacaoId: string, motivo: string, ator: Pedido['ator']) {
+    const [baixa] = await tx
+      .select()
+      .from(movimentos)
+      .where(and(eq(movimentos.inseminacaoId, inseminacaoId), eq(movimentos.tipo, 'SAIDA')));
+    if (!baixa) throw falha(409, 'BAIXA_AUSENTE', 'Esta inseminação não tem baixa no estoque.');
+    return this.reverter(tx, baixa, motivo, ator);
   }
   /** Encerra uma divergência com a contagem física. O histórico anterior permanece. */
   conciliar(loteId: string, dto: Conciliar, chave: string | undefined, req: Pedido) {

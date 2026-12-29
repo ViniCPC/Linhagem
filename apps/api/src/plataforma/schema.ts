@@ -314,8 +314,8 @@ export const movimentos = pgTable(
     estornaId: uuid('estorna_id')
       .unique('movimentos_estorno_unico')
       .references((): AnyPgColumn => movimentos.id),
-    // A Sprint 6 acrescenta a referência à inseminação.
-    inseminacaoId: uuid('inseminacao_id'),
+    /** Preenchido na baixa e na devolução de uma inseminação. */
+    inseminacaoId: uuid('inseminacao_id').references((): AnyPgColumn => inseminacoes.id),
     autorId: uuid('autor_id')
       .notNull()
       .references(() => usuarios.id),
@@ -323,11 +323,140 @@ export const movimentos = pgTable(
   },
   (t) => [
     index('movimentos_lote_idx').on(t.loteId, t.ordem),
+    // Uma inseminação tem no máximo uma baixa e uma devolução.
+    uniqueIndex('movimentos_inseminacao_idx').on(t.inseminacaoId, t.tipo),
     check('movimentos_saldo', sql`${t.saldoApos} >= 0`),
     check('movimentos_estorno', sql`(${t.tipo} = 'ESTORNO') = (${t.estornaId} is not null)`),
     check(
       'movimentos_sinal',
       sql`${t.variacao} <> 0 and case when ${t.tipo} in ('ENTRADA', 'AJUSTE_ENTRADA') then ${t.variacao} > 0 when ${t.tipo} in ('SAIDA', 'AJUSTE_SAIDA') then ${t.variacao} < 0 else true end`,
     ),
+  ],
+);
+/** ATUAL consome uma dose de um lote. HISTORICO guarda o que se sabe, sem mexer no estoque. */
+export const origensInseminacao = ['ATUAL', 'HISTORICO'] as const;
+export type OrigemInseminacao = (typeof origensInseminacao)[number];
+export const origemInseminacao = pgEnum('origem_inseminacao', origensInseminacao);
+export const inseminacoes = pgTable(
+  'inseminacoes',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    matrizId: uuid('matriz_id')
+      .notNull()
+      .references(() => animais.id),
+    origem: origemInseminacao().notNull(),
+    /** Nula apenas em registro histórico sem data conhecida. */
+    data: date(),
+    loteId: uuid('lote_id').references(() => lotes.id),
+    touroId: uuid('touro_id').references(() => touros.id),
+    /** Fonte do registro histórico. */
+    referencia: varchar({ length: 200 }),
+    autorId: uuid('autor_id')
+      .notNull()
+      .references(() => usuarios.id),
+    criadaEm: instante('criada_em').notNull().defaultNow(),
+    canceladaEm: instante('cancelada_em'),
+    canceladaPor: uuid('cancelada_por').references(() => usuarios.id),
+    cancelamentoMotivo: varchar('cancelamento_motivo', { length: 300 }),
+    /** Decisão tomada no cancelamento. Nula quando o registro não consumiu dose. */
+    doseUsada: boolean('dose_usada'),
+  },
+  (t) => [
+    index('inseminacoes_matriz_idx').on(t.matrizId, t.data),
+    check(
+      'inseminacoes_origem',
+      sql`case when ${t.origem} = 'ATUAL' then ${t.loteId} is not null and ${t.touroId} is not null and ${t.data} is not null and ${t.referencia} is null else ${t.loteId} is null and ${t.referencia} is not null end`,
+    ),
+    check(
+      'inseminacoes_cancelamento',
+      sql`(${t.canceladaEm} is null) = (${t.canceladaPor} is null) and (${t.canceladaEm} is null) = (${t.cancelamentoMotivo} is null) and (${t.doseUsada} is not null) = (${t.canceladaEm} is not null and ${t.origem} = 'ATUAL')`,
+    ),
+  ],
+);
+/** O que a equipe informou. O sistema não deduz o resultado. */
+export const situacoesResultado = ['PRENHE', 'VAZIA', 'INCONCLUSIVO', 'OUTRO'] as const;
+export type SituacaoResultado = (typeof situacoesResultado)[number];
+export const situacaoResultado = pgEnum('situacao_resultado', situacoesResultado);
+export const resultados = pgTable(
+  'resultados_inseminacao',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    inseminacaoId: uuid('inseminacao_id')
+      .notNull()
+      .references(() => inseminacoes.id),
+    data: date().notNull(),
+    resultado: situacaoResultado().notNull(),
+    observacao: varchar({ length: 1000 }),
+    responsavel: varchar({ length: 120 }).notNull(),
+    autorId: uuid('autor_id')
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: instante('criado_em').notNull().defaultNow(),
+  },
+  (t) => [
+    index('resultados_inseminacao_idx').on(t.inseminacaoId, t.data),
+    check('resultados_outro', sql`${t.resultado} <> 'OUTRO' or ${t.observacao} is not null`),
+  ],
+);
+export const partos = pgTable(
+  'partos',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    maeId: uuid('mae_id')
+      .notNull()
+      .references(() => animais.id),
+    data: date().notNull(),
+    inseminacaoId: uuid('inseminacao_id').references(() => inseminacoes.id),
+    /** A equipe confirmou que o touro da inseminação é o pai das crias. */
+    paiConfirmado: boolean('pai_confirmado').notNull(),
+    observacao: varchar({ length: 1000 }),
+    autorId: uuid('autor_id')
+      .notNull()
+      .references(() => usuarios.id),
+    criadoEm: instante('criado_em').notNull().defaultNow(),
+    canceladoEm: instante('cancelado_em'),
+    canceladoPor: uuid('cancelado_por').references(() => usuarios.id),
+    cancelamentoMotivo: varchar('cancelamento_motivo', { length: 300 }),
+  },
+  (t) => [
+    uniqueIndex('partos_mae_dia_idx')
+      .on(t.maeId, t.data)
+      .where(sql`${t.canceladoEm} is null`),
+    uniqueIndex('partos_inseminacao_idx')
+      .on(t.inseminacaoId)
+      .where(sql`${t.canceladoEm} is null`),
+    check('partos_pai', sql`not ${t.paiConfirmado} or ${t.inseminacaoId} is not null`),
+    check(
+      'partos_cancelamento',
+      sql`(${t.canceladoEm} is null) = (${t.canceladoPor} is null) and (${t.canceladoEm} is null) = (${t.cancelamentoMotivo} is null)`,
+    ),
+  ],
+);
+/** Parentesco da cria antes do parto, para desfazer o vínculo se o parto for cancelado. */
+export type ParentescoAnterior = {
+  paiId: string | null;
+  maeId: string | null;
+  nascimento: string | null;
+  filiacaoFonte: string | null;
+  filiacaoEm: string | null;
+};
+export const partosCrias = pgTable(
+  'partos_crias',
+  {
+    partoId: uuid('parto_id')
+      .notNull()
+      .references(() => partos.id),
+    animalId: uuid('animal_id')
+      .notNull()
+      .references(() => animais.id),
+    anterior: jsonb().$type<ParentescoAnterior>().notNull(),
+    /** Falso depois que o parto é cancelado. */
+    vigente: boolean().notNull().default(true),
+  },
+  (t) => [
+    primaryKey({ columns: [t.partoId, t.animalId] }),
+    uniqueIndex('partos_crias_animal_idx')
+      .on(t.animalId)
+      .where(sql`${t.vigente}`),
   ],
 );

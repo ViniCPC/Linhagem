@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, count, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Banco, violou, type Transacao } from '../../plataforma/banco';
 import { falha, type Pedido } from '../../plataforma/http';
 import { dataNaFazenda } from '../../plataforma/tempo';
-import { animais, auditoria, usuarios } from '../../plataforma/schema';
+import { animais, auditoria } from '../../plataforma/schema';
 import { auditar } from '../auditoria/auditoria';
 import { confirmarEscrita } from '../identidade/usuarios.service';
 import { Pagina } from '../identidade/dto';
 import { AlterarAnimal, ArquivarAnimal, Busca, CriarAnimal, Filiacao, ReativarAnimal } from './dto';
+import { lerHistorico } from './historico';
 import { comPendencia, conferirLancamentos, emLactacao } from './lancamentos';
 import { conferirFamilia, conferirPais, travarGenealogia } from './genealogia';
 type Animal = typeof animais.$inferSelect;
@@ -56,27 +57,12 @@ export class AnimaisService {
   }
   async historico(id: string, q: Pagina) {
     await this.ficha(id);
-    const filtro = and(eq(auditoria.entidade, 'animais'), eq(auditoria.entidadeId, id));
     return this.banco.db.transaction(
-      async (tx) => {
-        const itens = await tx
-          .select({
-            id: auditoria.id,
-            instante: auditoria.instante,
-            autor: usuarios.nome,
-            acao: auditoria.acao,
-            motivo: auditoria.motivo,
-            detalhes: auditoria.detalhes,
-          })
-          .from(auditoria)
-          .leftJoin(usuarios, eq(auditoria.autorId, usuarios.id))
-          .where(filtro)
-          .orderBy(desc(auditoria.instante), desc(auditoria.id))
-          .limit(q.limite)
-          .offset((q.pagina - 1) * q.limite);
-        const [{ total }] = await tx.select({ total: count() }).from(auditoria).where(filtro);
-        return { itens, total, pagina: q.pagina, limite: q.limite };
-      },
+      async (tx) => ({
+        ...(await lerHistorico(tx, id, q.limite, (q.pagina - 1) * q.limite)),
+        pagina: q.pagina,
+        limite: q.limite,
+      }),
       { isolationLevel: 'repeatable read', accessMode: 'read only' },
     );
   }
@@ -148,8 +134,8 @@ export class AnimaisService {
   async conferirRegistro(
     tx: Transacao,
     id: string,
-    data: string,
-    { leite = false, novo = true }: { leite?: boolean; novo?: boolean } = {},
+    data: string | null,
+    { femea = false, novo = true }: { femea?: boolean; novo?: boolean } = {},
   ) {
     const [animal] = await tx.select().from(animais).where(eq(animais.id, id)).for('no key update');
     if (!animal) throw ausente();
@@ -157,11 +143,11 @@ export class AnimaisService {
       throw falha(409, 'ANIMAL_EXTERNO', 'Somente animais do rebanho recebem registros.');
     if (novo && animal.arquivado)
       throw falha(409, 'FICHA_ARQUIVADA', 'Reative a ficha antes de incluir registros.');
-    if (leite && animal.sexo === 'M')
+    if (femea && animal.sexo === 'M')
       throw falha(409, 'ANIMAL_MACHO', 'A ficha registra um macho. Confira o animal.');
-    if (data > dataNaFazenda())
+    if (data && data > dataNaFazenda())
       throw falha(400, 'DATA_FUTURA', 'A data não pode estar no futuro.', 'data');
-    if (animal.nascimento && data < animal.nascimento)
+    if (data && animal.nascimento && data < animal.nascimento)
       throw falha(400, 'DATA_ANTES_NASCIMENTO', 'A data é anterior ao nascimento do animal.', 'data');
     return animal;
   }

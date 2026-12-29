@@ -1,11 +1,14 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, count, eq, isNull, sql } from 'drizzle-orm';
 import type { Transacao } from '../../plataforma/banco';
 import { falha } from '../../plataforma/http';
 import {
   animais,
+  inseminacoes,
   lactacoes,
   lactacoesPendentes,
   ocorrencias,
+  partos,
+  partosCrias,
   producoes,
   touros,
 } from '../../plataforma/schema';
@@ -27,7 +30,7 @@ export async function conferirLancamentos(tx: Transacao, ficha: typeof animais.$
       .select({ data: sql<string | null>`min(${tabela.data})::text` })
       .from(tabela)
       .where(eq(tabela.animalId, ficha.id));
-  const [[leite], [saude], [periodo], [pendente]] = [
+  const [[leite], [saude], [periodo], [pendente], [cobertura], [parto]] = [
     await primeira(producoes),
     await primeira(ocorrencias),
     await tx
@@ -40,18 +43,42 @@ export async function conferirLancamentos(tx: Transacao, ficha: typeof animais.$
       .where(
         sql`${lactacoesPendentes.animalId} = ${ficha.id} and ${lactacoesPendentes.resolvidaEm} is null`,
       ),
+    await tx
+      .select({ data: sql<string | null>`min(${inseminacoes.data})::text`, total: count() })
+      .from(inseminacoes)
+      .where(and(eq(inseminacoes.matrizId, ficha.id), isNull(inseminacoes.canceladaEm))),
+    await tx
+      .select({ data: sql<string | null>`min(${partos.data})::text` })
+      .from(partos)
+      .where(and(eq(partos.maeId, ficha.id), isNull(partos.canceladoEm))),
   ];
   if (ficha.sexo === 'M' && (leite.data || periodo.data || pendente.data))
     throw falha(409, 'REGISTRO_INCOERENTE', 'Há registros de leite ou lactação nesta ficha.', 'sexo');
+  if (ficha.sexo === 'M' && (cobertura.total || parto.data))
+    throw falha(409, 'REGISTRO_INCOERENTE', 'Há inseminações ou partos nesta ficha.', 'sexo');
   const [touro] = await tx.select({ id: touros.id }).from(touros).where(eq(touros.animalId, ficha.id));
   if (touro && ficha.sexo !== 'M')
     throw falha(409, 'REGISTRO_INCOERENTE', 'Este animal é um touro do catálogo.', 'sexo');
-  const datas = [leite, saude, periodo, pendente].flatMap((r) => (r.data ? [r.data] : [])).sort();
+  const datas = [leite, saude, periodo, pendente, cobertura, parto]
+    .flatMap((r) => (r.data ? [r.data] : []))
+    .sort();
   if (ficha.nascimento && datas[0] && datas[0] < ficha.nascimento)
     throw falha(
       409,
       'REGISTRO_INCOERENTE',
       'Há registros anteriores ao nascimento informado.',
       'nascimento',
+    );
+  const [origem] = await tx
+    .select({ maeId: partos.maeId, data: partos.data })
+    .from(partosCrias)
+    .innerJoin(partos, eq(partosCrias.partoId, partos.id))
+    .where(and(eq(partosCrias.animalId, ficha.id), eq(partosCrias.vigente, true)));
+  if (origem && (origem.maeId !== ficha.maeId || origem.data !== ficha.nascimento))
+    throw falha(
+      409,
+      'PARTO_INCOERENTE',
+      'Mãe e nascimento vêm do parto registrado. Cancele o parto antes de mudar estes dados.',
+      origem.maeId !== ficha.maeId ? 'maeId' : 'nascimento',
     );
 }

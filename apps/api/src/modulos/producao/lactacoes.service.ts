@@ -77,7 +77,7 @@ export class LactacoesService {
     const { inicio, fim = null } = dto;
     return this.banco.db.transaction(async (tx) => {
       await confirmarEscrita(tx, req, ['ADMIN', 'OPERADOR']);
-      await this.animais.conferirRegistro(tx, animalId, inicio, { leite: true });
+      await this.animais.conferirRegistro(tx, animalId, inicio, { femea: true });
       conferirIntervalo(inicio, fim);
       const [nova] = await tx
         .insert(lactacoes)
@@ -101,7 +101,7 @@ export class LactacoesService {
         const [lida] = await tx.select().from(lactacoes).where(eq(lactacoes.id, id));
         if (!lida) throw falha(404, 'LACTACAO_AUSENTE', 'Lactação não encontrada.');
         const inicio = dto.inicio ?? lida.inicio;
-        await this.animais.conferirRegistro(tx, lida.animalId, inicio, { leite: true, novo: false });
+        await this.animais.conferirRegistro(tx, lida.animalId, inicio, { femea: true, novo: false });
         const [atual] = await tx.select().from(lactacoes).where(eq(lactacoes.id, id)).for('update');
         if (atual.versao !== dto.versao)
           throw falha(409, 'VERSAO_DESATUALIZADA', 'O período foi alterado. Confira os dados atuais.');
@@ -129,7 +129,7 @@ export class LactacoesService {
   informarPendencia(animalId: string, dto: InformarPendencia, req: Pedido) {
     return this.banco.db.transaction(async (tx) => {
       await confirmarEscrita(tx, req, ['ADMIN', 'OPERADOR']);
-      await this.animais.conferirRegistro(tx, animalId, dto.data, { leite: true });
+      await this.animais.conferirRegistro(tx, animalId, dto.data, { femea: true });
       const [aberta] = await tx
         .select({ id: lactacoes.id })
         .from(lactacoes)

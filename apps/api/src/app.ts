@@ -10,6 +10,7 @@ import { limiteBytes } from './modulos/importacao/csv';
 import { EstoqueModule } from './modulos/estoque/estoque.module';
 import { ImportacaoModule } from './modulos/importacao/importacao.module';
 import { ProducaoModule } from './modulos/producao/producao.module';
+import { ReproducaoModule } from './modulos/reproducao/reproducao.module';
 import { SanidadeModule } from './modulos/sanidade/sanidade.module';
 import { RebanhoModule } from './modulos/rebanho/rebanho.module';
 @Controller('saude')
@@ -33,6 +34,7 @@ class SaudeController {
     ProducaoModule,
     SanidadeModule,
     EstoqueModule,
+    ReproducaoModule,
   ],
   controllers: [SaudeController],
 })
