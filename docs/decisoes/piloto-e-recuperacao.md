@@ -55,9 +55,10 @@ Em 28/12/2026, no computador de desenvolvimento, com dados fictícios, bancos de
 
 O tempo de comparação inclui iniciar a instalação restaurada. A versão da Sprint 7 rodou em modo de desenvolvimento, sem as telas. Os tempos servem para este volume e este computador.
 
+As imagens não rodaram nesse computador, porque o Docker não estava ativo. Elas foram construídas e executadas no GitHub em 29/12/2026, com migração, HTTPS, cópia e conferência.
+
 ## O que falta verificar
 
-- Construir e executar as imagens. O Docker não estava ativo no computador do ensaio. O workflow tem um trabalho que faz isso, ainda sem execução.
 - Instalar no servidor escolhido, com certificado e conexão reais.
 - Restaurar com uma pessoa da fazenda seguindo o roteiro.
 - Comparar com a página 29 do manual, que não foi recebida.

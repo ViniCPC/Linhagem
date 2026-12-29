@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from '@jest/globals';
 import { sql } from 'drizzle-orm';
 import { totaisDeLeite } from '../../src/modulos/producao/medicoes.service';
 import { incluiDia, periodoIncluiData } from '../../src/modulos/rebanho/lancamentos';
-import { prepararBase } from '../base';
+import { prepararBase } from '../helpers/base';
 
 // Exercita somente as expressões SQL usadas pelo domínio, sem servidor HTTP nem tabelas de negócio.
 let base: Awaited<ReturnType<typeof prepararBase>>;

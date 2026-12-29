@@ -14,10 +14,10 @@ import {
   partos,
   producoes,
   usuarios,
-} from '../src/plataforma/schema';
-import { dataNaFazenda, somarDias } from '../src/plataforma/tempo';
-import { prepararApi, type Api } from './api';
-import type { Credencial } from './cliente';
+} from '../../src/plataforma/schema';
+import { dataNaFazenda, somarDias } from '../../src/plataforma/tempo';
+import { prepararApi, type Api } from '../helpers/api';
+import type { Credencial } from '../helpers/cliente';
 
 let api: Api;
 const hoje = dataNaFazenda();

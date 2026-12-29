@@ -5,11 +5,11 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer, type AddressInfo } from 'node:net';
 import { sql } from 'drizzle-orm';
-import { verificarPublicacao } from '../src/cli/publicacao';
-import { UsuariosService } from '../src/modulos/identidade/usuarios.service';
-import { situacaoDoEsquema } from '../src/plataforma/esquema';
-import { versao } from '../src/plataforma/config';
-import { prepararBase } from './base';
+import { verificarPublicacao } from '../../src/cli/publicacao';
+import { UsuariosService } from '../../src/modulos/identidade/usuarios.service';
+import { situacaoDoEsquema } from '../../src/plataforma/esquema';
+import { versao } from '../../src/plataforma/config';
+import { prepararBase } from '../helpers/base';
 
 // Usa o pacote gerado por npm run build, no modo de produção e em um processo próprio.
 const publicada = 'https://piloto.example.test';

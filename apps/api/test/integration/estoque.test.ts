@@ -5,9 +5,9 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { count, eq, sql } from 'drizzle-orm';
 import { Client } from 'pg';
-import { animais, lotes, movimentos } from '../src/plataforma/schema';
-import { prepararApi, type Api } from './api';
-import type { Credencial } from './cliente';
+import { animais, lotes, movimentos } from '../../src/plataforma/schema';
+import { prepararApi, type Api } from '../helpers/api';
+import type { Credencial } from '../helpers/cliente';
 
 let api: Api, fornecedor: { id: string }, touro: { id: string; animalId: string };
 before(async () => {

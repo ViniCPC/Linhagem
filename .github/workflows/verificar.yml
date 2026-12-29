@@ -31,12 +31,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cobertura-caderno
-          path: coverage/
+          name: cobertura
+          path: |
+            coverage/
+            !coverage/tmp/
           if-no-files-found: ignore
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:navegador
+      - run: npm run test:browser
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,7 +49,42 @@ jobs:
       - name: Encerrar bancos de CI
         if: always() && hashFiles('.env') != ''
         run: docker compose --env-file .env -f infra/compose.yaml down -v
+  # A API anterior precisa funcionar com o esquema atual antes de montar o piloto.
+  retorno:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Procurar a última versão publicada
+        id: anterior
+        run: |
+          if tag=$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2>/dev/null); then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          else
+            echo '::warning::Nenhuma etiqueta v* publicada. O ensaio de retorno não foi executado.'
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.anterior.outputs.tag
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Ensaiar o retorno
+        if: steps.anterior.outputs.tag
+        env:
+          VERSAO_ANTERIOR: ${{ steps.anterior.outputs.tag }}
+        run: |
+          npm ci
+          umask 077
+          node -e "require('fs').writeFileSync('.env','POSTGRES_PASSWORD='+require('crypto').randomBytes(32).toString('hex')+'\n')"
+          npm run db:up
+          npm run test:retorno
+      - name: Encerrar bancos de CI
+        if: always() && hashFiles('.env') != ''
+        run: docker compose --env-file .env -f infra/compose.yaml down -v
   piloto:
+    needs: retorno
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:

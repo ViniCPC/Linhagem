@@ -17,7 +17,7 @@ import {
   leitura,
   ler,
   type Sessao,
-} from './suporte';
+} from '../helpers/suporte';
 
 const intencao = (rota: string, dados: object, chave = randomUUID(), s = admin) =>
   escrever(rota, s, dados).set('Idempotency-Key', chave);

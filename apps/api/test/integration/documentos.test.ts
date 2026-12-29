@@ -7,10 +7,10 @@ import { request } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { count, eq, sql } from 'drizzle-orm';
-import { origem } from '../src/plataforma/config';
-import { auditoria, documentos } from '../src/plataforma/schema';
-import { prepararApi, type Api } from './api';
-import type { Credencial } from './cliente';
+import { origem } from '../../src/plataforma/config';
+import { auditoria, documentos } from '../../src/plataforma/schema';
+import { prepararApi, type Api } from '../helpers/api';
+import type { Credencial } from '../helpers/cliente';
 
 const pdf = (texto = 'Laudo fictício') => Buffer.from(`%PDF-1.4\n% ${texto}\n%%EOF\n`);
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);

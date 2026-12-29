@@ -6,19 +6,25 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AddressInfo } from 'node:net';
-import { criarApp } from '../src/app';
-import { UsuariosService } from '../src/modulos/identidade/usuarios.service';
-import { situacaoDoEsquema } from '../src/plataforma/esquema';
-import { prepararBase } from './base';
-import { criarCliente } from './cliente';
+import { criarApp } from '../../src/app';
+import { UsuariosService } from '../../src/modulos/identidade/usuarios.service';
+import { situacaoDoEsquema } from '../../src/plataforma/esquema';
+import { prepararBase } from '../helpers/base';
+import { criarCliente } from '../helpers/cliente';
 
-// Rodar separadamente com o pacote anterior compilado. Nunca aponta a versão antiga à base em uso.
-test('S8-15 P0 | trocar o serviço pela versão de 8623da6 no esquema compatível', async () => {
-  const anterior = resolve('.local/versao-8623da6');
-  const diario = JSON.parse(
-    await readFile(resolve(anterior, 'apps/api/drizzle/meta/_journal.json'), 'utf8'),
-  );
-  assert.equal(diario.entries.at(-1).tag, '0007_auditoria_por_data');
+// O pacote anterior vem de scripts/versao-anterior.mjs. Nunca aponta a versão antiga à base em uso.
+test('S8-15 P0 | trocar o serviço pela última versão publicada, no esquema atual', async () => {
+  const anterior = resolve('.local/versao-anterior');
+  const migracoes = async (pasta: string): Promise<string[]> =>
+    JSON.parse(
+      await readFile(resolve(pasta, 'apps/api/drizzle/meta/_journal.json'), 'utf8'),
+    ).entries.map((e: { tag: string }) => e.tag);
+  const antigas = await migracoes(anterior),
+    atuais = await migracoes('.');
+  // Uma migração publicada não muda. A versão atual só acrescenta.
+  assert.deepEqual(atuais.slice(0, antigas.length), antigas);
+  const novas = atuais.slice(antigas.length);
+  const { referencia } = JSON.parse(await readFile(resolve(anterior, 'versao.json'), 'utf8'));
   const base = await prepararBase();
   const senha = randomUUID(),
     email = 'ensaio@example.test';
@@ -62,7 +68,7 @@ test('S8-15 P0 | trocar o serviço pela versão de 8623da6 no esquema compatíve
     });
     const historico = await gravar('/animais/' + matriz.id + '/historico');
     const esquema = await situacaoDoEsquema(base.banco.pool);
-    assert.equal(esquema.ultima, '0008_lote_retificacao');
+    assert.equal(esquema.ultima, atuais.at(-1));
     assert.equal(esquema.desconhecidas, 0);
     const conferir = async () => {
       const { rows } = await base.banco.pool.query(
@@ -74,14 +80,17 @@ test('S8-15 P0 | trocar o serviço pela versão de 8623da6 no esquema compatíve
         'Versão anterior desconhece lote inativo ou retificação. Interromper retorno.',
       );
     };
-    await base.banco.pool.query('update lotes set ativo=false');
-    await assert.rejects(conferir(), /Interromper retorno/);
-    await base.banco.pool.query('update lotes set ativo=true');
-    await conferir();
+    // Cada migração que a versão anterior não entende por completo tem aqui a sua conferência.
+    if (novas.includes('0008_lote_retificacao')) {
+      await base.banco.pool.query('update lotes set ativo=false');
+      await assert.rejects(conferir(), /Interromper retorno/);
+      await base.banco.pool.query('update lotes set ativo=true');
+      await conferir();
+    }
     const inicio = performance.now();
     await app.close();
     app = undefined;
-    const antigo: typeof import('../src/app') = await import(
+    const antigo: typeof import('../../src/app') = await import(
       pathToFileURL(resolve(anterior, 'dist/api/src/app.js')).href
     );
     app = await antigo.criarApp();
@@ -95,7 +104,10 @@ test('S8-15 P0 | trocar o serviço pela versão de 8623da6 no esquema compatíve
       0,
     );
     assert.equal((await usar(rota)).total, 3);
-    console.log('Retorno S8-15 em ' + Math.round(performance.now() - inicio) + ' ms');
+    console.log(
+      `Retorno S8-15 a ${referencia} em ${Math.round(performance.now() - inicio)} ms. ` +
+        `Migrações novas: ${novas.join(', ') || 'nenhuma'}.`,
+    );
   } finally {
     await app?.close();
     await base.fechar();

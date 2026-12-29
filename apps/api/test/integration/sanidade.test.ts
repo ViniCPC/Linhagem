@@ -1,8 +1,8 @@
 import 'reflect-metadata';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dataNaFazenda, somarDias } from '../src/plataforma/tempo';
-import { prepararApi, type Api } from './api';
+import { dataNaFazenda, somarDias } from '../../src/plataforma/tempo';
+import { prepararApi, type Api } from '../helpers/api';
 
 let api: Api, rota: string;
 before(async () => {

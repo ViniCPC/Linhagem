@@ -9,7 +9,7 @@ import request, { type Response } from 'supertest';
 import { criarApp } from '../../src/app';
 import { origem } from '../../src/plataforma/config';
 import { UsuariosService } from '../../src/modulos/identidade/usuarios.service';
-import { prepararBase } from '../base';
+import { prepararBase } from './base';
 
 type Sessao = { cookie: string; csrf: string; id: string };
 const senha = randomBytes(24).toString('hex');

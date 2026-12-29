@@ -3,9 +3,9 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from 'pg';
-import { databaseUrl } from '../src/plataforma/config';
-import { Banco } from '../src/plataforma/banco';
-import { migrar } from '../src/cli/migrar';
+import { databaseUrl } from '../../src/plataforma/config';
+import { Banco } from '../../src/plataforma/banco';
+import { migrar } from '../../src/cli/migrar';
 
 // Cada execução cria sua própria base. A URL de teste aponta para o servidor que a hospeda.
 export async function prepararBase() {

@@ -3,8 +3,8 @@ import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as esperar } from 'node:timers/promises';
-import { prepararApi, type Api } from './api';
-import type { Credencial } from './cliente';
+import { prepararApi, type Api } from '../helpers/api';
+import type { Credencial } from '../helpers/cliente';
 
 let api: Api, fornecedorId: string, touro: { id: string; animalId: string };
 before(async () => {

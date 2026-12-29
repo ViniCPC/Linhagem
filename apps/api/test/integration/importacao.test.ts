@@ -3,11 +3,11 @@ import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { count, eq, sql } from 'drizzle-orm';
-import { origem } from '../src/plataforma/config';
-import { animais, auditoria, importacoes } from '../src/plataforma/schema';
-import { lerCsv } from '../src/modulos/importacao/csv';
-import { prepararApi, type Api } from './api';
-import type { Credencial } from './cliente';
+import { origem } from '../../src/plataforma/config';
+import { animais, auditoria, importacoes } from '../../src/plataforma/schema';
+import { lerCsv } from '../../src/modulos/importacao/csv';
+import { prepararApi, type Api } from '../helpers/api';
+import type { Credencial } from '../helpers/cliente';
 
 let api: Api;
 before(async () => {

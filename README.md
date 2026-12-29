@@ -326,7 +326,21 @@ O [caderno das oito sprints](docs/testes/caderno.md) reúne os 128 cenários, os
 
 A migração `0008_lote_retificacao` mantém os lotes existentes ativos. ADMIN pode retirar um lote das opções de inseminação e registrar uma retificação pelo campo `retificaId` sem excluir o resultado anterior. A baixa e a inseminação são confirmadas juntas. Confira a [compatibilidade antes de voltar uma versão](docs/piloto/operacao.md#voltar-à-versão-anterior).
 
-O comando `npm test` compila a API, executa a regressão com o executor do Node e mede a cobertura dos casos Jest com Supertest. Para repetir apenas as suítes Jest, execute `npm run test:caderno`. Os resultados de linhas, funções e ramificações ficam em `coverage/index.html` e `coverage/coverage-summary.json`. O workflow também publica o artefato `cobertura-caderno`.
+O comando `npm test` compila a API, executa as suítes sem navegador e recusa cobertura abaixo do limite. Cada nível também roda sozinho.
+
+| Comando                     | Pasta em `apps/api/test` | O que executa                                               |
+| --------------------------- | ------------------------ | ----------------------------------------------------------- |
+| `npm test`                  | As três primeiras        | `test:unit`, `test:integration` e `test:e2e`, com cobertura |
+| `npm run test:unit`         | `unit`                   | Regras puras, sem banco                                     |
+| `npm run test:integration`  | `integration`            | Módulos com o PostgreSQL real                               |
+| `npm run test:e2e`          | `e2e`                    | Fluxos completos da API por HTTPS                           |
+| `npm run test:browser`      | `browser`                | Telas e pacote compilado. Execute antes `npm run build:web` |
+| `npm run test:retorno`      | `retorno`                | A última versão etiquetada com o banco da atual             |
+| `npm run test:demonstracao` | Seleção pelos códigos    | Regressão curta da página 19                                |
+
+Uma suíte nova entra no comando pela pasta em que é criada. As amostras ficam em `fixtures` e o apoio em `helpers`. Dois executores convivem: arquivos `.spec.ts` rodam no Jest e arquivos `.test.ts` no executor do Node. Escreva os testes novos em Jest e migre os antigos quando precisar alterá-los.
+
+A cobertura soma as medições dos dois executores sobre todo o código da API, inclusive `plataforma` e a linha de comando. O limite é de 90% em linhas, instruções e funções e de 85% em ramificações. O teste de navegador fica fora dessa conta. O relatório sai em `coverage/index.html` e `coverage/coverage-summary.json`, e o workflow o publica no artefato `cobertura`.
 
 O Jest usa um certificado temporário em memória e as opções de produção dos cookies, em um servidor HTTPS de loopback. Ele reinicia as contas fictícias e os dados do banco descartável a cada cenário de API. Os casos de tela e instalação limpa têm procedimentos próprios no caderno.
 
@@ -336,7 +350,7 @@ npm run typecheck
 npm test
 npm run build
 npx playwright install chromium
-npm run test:navegador
+npm run test:browser
 ```
 
 Cada suíte cria e encerra sua própria base em um servidor de teste. Os testes HTTP verificam autenticação, autorização, cookies, origem e CSRF, limite de tentativas, expiração, concorrência, migração repetida e falha da sonda de saúde. O teste de navegador usa o build e captura entrada em computador e celular e uma ficha fictícia em `.local/evidencias`. Para usar o Chrome já instalado, defina `PLAYWRIGHT_CHANNEL=chrome`. O workflow em `.github/workflows/verificar.yml` repete as verificações e disponibiliza as capturas como artefato.
@@ -345,6 +359,6 @@ A suíte do rebanho cobre zeros à esquerda, duplicação, edição simultânea,
 
 A suíte de documentos envia arquivos disfarçados, grandes, interrompidos e repetidos. A suíte de relatórios compara o painel, a tela e o CSV com contas feitas à mão.
 
-A suíte de operação copia durante lançamentos, restaura em outro banco, danifica cópias de propósito e usa a API com o papel mínimo. Ela precisa do `pg_dump` 18 e avisa quando não o encontra. A suíte de publicação faz parte de `npm run test:navegador` e inicia o pacote compilado em modo de produção. O trabalho `piloto` do workflow constrói e inicia as imagens.
+A suíte de operação copia durante lançamentos, restaura em outro banco, danifica cópias de propósito e usa a API com o papel mínimo. Ela precisa do `pg_dump` 18 e avisa quando não o encontra. A suíte de publicação faz parte de `npm run test:browser` e inicia o pacote compilado em modo de produção. No workflow, o trabalho `retorno` ensaia a volta à última etiqueta `v*`. Se ele falhar, o trabalho `piloto`, que constrói e inicia as imagens, não começa.
 
 As contagens informadas pela fazenda dependem de data e categoria confirmadas antes de entrarem em relatórios.

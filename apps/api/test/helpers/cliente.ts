@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { origem } from '../src/plataforma/config';
+import { origem } from '../../src/plataforma/config';
 export type Credencial = { cookie: string; csrf: string };
 export function criarCliente(url: string, senha: string) {
   function requisitar(

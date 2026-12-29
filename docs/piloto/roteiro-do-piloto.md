@@ -1,6 +1,6 @@
 # Roteiro do piloto
 
-**Situação em 28/12/2026:** a validação de campo está em aberto. A versão 0.8.0 não está liberada para uso diário. O que existe até aqui é um ensaio local com dados fictícios.
+**Situação em 28/12/2026:** a validação de campo está em aberto. A versão 0.9.0 não está liberada para uso diário. O que existe até aqui é um ensaio local com dados fictícios.
 
 ## Antes do primeiro dia
 

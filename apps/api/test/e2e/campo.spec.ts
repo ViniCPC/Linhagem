@@ -11,7 +11,7 @@ import {
   administrador,
   cliente,
   certificado,
-} from './suporte';
+} from '../helpers/suporte';
 import { origem } from '../../src/plataforma/config';
 import { animais } from '../../src/plataforma/schema';
 import * as tempo from '../../src/plataforma/tempo';

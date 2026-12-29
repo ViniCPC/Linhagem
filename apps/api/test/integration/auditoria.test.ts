@@ -2,10 +2,10 @@ import 'reflect-metadata';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { auditoria } from '../src/plataforma/schema';
-import { dataNaFazenda } from '../src/plataforma/tempo';
-import { prepararApi, type Api } from './api';
-import type { Credencial } from './cliente';
+import { auditoria } from '../../src/plataforma/schema';
+import { dataNaFazenda } from '../../src/plataforma/tempo';
+import { prepararApi, type Api } from '../helpers/api';
+import type { Credencial } from '../helpers/cliente';
 
 let api: Api;
 type Item = { acao: string; autor: string | null; instante: string; entidadeId: string };

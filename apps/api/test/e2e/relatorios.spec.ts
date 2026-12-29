@@ -5,8 +5,8 @@ import { readdir } from 'node:fs/promises';
 import * as armazenamento from '../../src/modulos/documentos/armazenamento';
 import * as tempo from '../../src/plataforma/tempo';
 import { animais, auditoria, documentos } from '../../src/plataforma/schema';
-import { amostras, digest } from '../amostras';
-import { admin, base, campo, cartoes, escrever, ficha, leitura, ler } from './suporte';
+import { amostras, digest } from '../fixtures/amostras';
+import { admin, base, campo, cartoes, escrever, ficha, leitura, ler } from '../helpers/suporte';
 const limiteDocumento = armazenamento.limiteArquivo;
 const nova = async (brinco = '0047'): Promise<string> =>
   (await escrever('/animais', campo, { ...ficha, brinco }).expect(201)).body.id;

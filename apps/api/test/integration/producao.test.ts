@@ -2,10 +2,10 @@ import 'reflect-metadata';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { eq } from 'drizzle-orm';
-import { auditoria, lactacoes, producoes } from '../src/plataforma/schema';
-import { dataNaFazenda, somarDias } from '../src/plataforma/tempo';
-import { prepararApi, type Api } from './api';
-import type { Credencial } from './cliente';
+import { auditoria, lactacoes, producoes } from '../../src/plataforma/schema';
+import { dataNaFazenda, somarDias } from '../../src/plataforma/tempo';
+import { prepararApi, type Api } from '../helpers/api';
+import type { Credencial } from '../helpers/cliente';
 
 let api: Api;
 before(async () => {

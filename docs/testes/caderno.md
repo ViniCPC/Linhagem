@@ -2,7 +2,7 @@
 
 **29/12/2026 · Ambiente local com dados fictícios · Ampliação do piloto pendente**
 
-Candidata baseada em `8623da6`, pacote `0.8.0`, com as alterações da branch local `testes/caderno-s1-s8` e migração `0008_lote_retificacao`. O número do pacote ainda é o da base. Para reproduzir esta execução, use também as alterações locais. O [registro anterior](s1-s2.md) refere-se à primeira execução da Sprint 1 e de parte da Sprint 2.
+Os resultados por cenário são do commit `932ce25`, com a migração `0008_lote_retificacao`. A versão 0.9.0 corrigiu a regra de lactação, reorganizou as suítes e repetiu todos os testes automáticos, sem falhas. O [registro anterior](s1-s2.md) refere-se à primeira execução da Sprint 1 e de parte da Sprint 2.
 
 | Prioridade | Passaram | Só simulação | Decisão pendente | Total |
 | ---------- | -------: | -----------: | ---------------: | ----: |
@@ -15,7 +15,7 @@ Os três P0 que aguardam a equipe são S8-11, S8-13 e S8-14. A recomendação é
 ## Evidência da execução
 
 - Node.js 24.12.0, PostgreSQL 18, Chrome em computador e emulação móvel de 390 × 844. A instalação limpa usou uma cópia dos fontes atuais em pasta temporária, `npm ci` e compilação da API e do Angular. As bases e as pastas de anexos foram criadas para o teste.
-- Passaram 94 testes de regressão do Node, 70 do Jest, 9 do Playwright e 4 de publicação. O retorno da API foi verificado em um teste separado. Esses 178 testes incluem casos adicionais e alguns verificam mais de um código do caderno.
+- Passaram 94 testes de regressão do Node, 70 do Jest, 9 do Playwright e 4 de publicação. O retorno da API foi verificado em um teste separado. Esses 178 testes incluem casos adicionais e alguns verificam mais de um código do caderno. Na versão 0.9.0 são 96 do Node, 81 do Jest, 9 do Playwright, 4 de publicação e 1 de retorno.
 - A regressão curta da página 19 abrange S1-06, S2-03, S3-11, S4-09, S5-14, S6-07, S7-13 e S8-04. O comando `npm run test:demonstracao` seleciona esses códigos. A instalação precisa de `pg_dump` e `pg_restore` 18 para S8-04. O filtro ignora os testes fora desse conjunto. Se algum dos oito códigos ficar sem execução, a demonstração permanece bloqueada.
 - Em S5-14 e S6-07, uma barreira no teste conferiu dois identificadores de processo do PostgreSQL antes de liberar a disputa, cada requisição com sua própria transação e chave. A leitura posterior comparou a soma de todo o extrato, o saldo, os eventos e a baixa. S6-05 observou a saída antes de provocar a falha. O rollback desfez também o recibo.
 - O ensaio principal criou a cópia em 29/12/2026 às 10h20min05s de São Paulo, 13h20min05s UTC. Havia 10 fichas locais, 1 touro externo, 27 registros de auditoria, 2 lotes, 2 movimentos e 3 documentos. O procedimento de restauração levou 793 ms. Saldo e extrato somaram 7 doses, sem divergências. A validação HTTP dos arquivos e das sessões ocorreu depois da restauração.
@@ -41,43 +41,40 @@ Enquanto uma operação estiver pendente, anote no controle anterior o brinco, a
 
 Siga a [preparação do projeto](../../README.md#verificação). Use um servidor de teste exclusivo e as variáveis documentadas. O Jest inicia o NestJS com HTTPS local, validação, perfis, cookies e CSRF. Os testes de API deixam a publicação dos arquivos do Angular para a suíte do pacote compilado. A suíte de expressões SQL testa as regras isoladamente no PostgreSQL, sem servidor HTTP.
 
-| Comando                                    | Objetivo                                                                |
-| ------------------------------------------ | ----------------------------------------------------------------------- |
-| `npm test`                                 | Compilar a API e executar regressão e Jest com cobertura.               |
-| `npm run test:caderno`                     | Rodar os casos Jest com Supertest, regras isoladas e integração.        |
-| `npm run build` e `npm run test:navegador` | Compilar o pacote e verificar publicação e telas.                       |
-| `npm run test:demonstracao`                | Repetir os oito códigos da regressão curta.                             |
-| `npm run test:retorno`                     | Ensaiar a troca da API com o pacote anterior preparado conforme abaixo. |
+| Comando                                               | Objetivo                                                          |
+| ----------------------------------------------------- | ----------------------------------------------------------------- |
+| `npm test`                                            | Compilar a API e executar as suítes sem navegador, com cobertura. |
+| `npm run test:unit`, `test:integration` ou `test:e2e` | Rodar um nível de cada vez.                                       |
+| `npm run build` e `npm run test:browser`              | Compilar o pacote e verificar publicação e telas.                 |
+| `npm run test:demonstracao`                           | Repetir os oito códigos da regressão curta.                       |
+| `npm run test:retorno`                                | Ensaiar a troca da API pela última versão etiquetada.             |
 
-Para S8-15, prepare a versão anterior uma vez na raiz do repositório. É preciso ter o commit anterior disponível localmente e as dependências da candidata instaladas. O ensaio cria seu próprio banco e recusa dados que dependam de funcionalidades ausentes no serviço anterior.
+Para S8-15, o comando prepara sozinho a última versão com etiqueta `v*`, hoje a `v0.8.0`. Para ensaiar outra, defina `VERSAO_ANTERIOR` com a etiqueta ou o commit. O ensaio cria seu próprio banco e recusa dados que dependam de funcionalidades ausentes no serviço anterior. O workflow o repete antes de montar o piloto.
 
-```sh
-node -e "require('fs').mkdirSync('.local/versao-8623da6',{recursive:true})"
-git archive --format=tar --output=.local/versao-8623da6.tar 8623da6 -- apps/api tsconfig.json package.json
-tar -xf .local/versao-8623da6.tar -C .local/versao-8623da6
-npx tsc -p .local/versao-8623da6/apps/api/tsconfig.json
-npm run test:retorno
-```
+A cobertura abaixo é da versão 0.9.0 e soma os testes do Node e do Jest sobre todo o código da API. O teste de navegador fica fora. O `npm test` falha abaixo de 90% em linhas, instruções e funções ou de 85% em ramificações. O relatório local fica em `coverage/index.html`, os dados em `coverage/coverage-summary.json` e as capturas fictícias em `.local/evidencias/`.
 
-A cobertura abaixo considera somente os módulos da API instrumentados pelo Jest. O relatório local fica em `coverage/index.html`, os dados em `coverage/coverage-summary.json` e as capturas fictícias em `.local/evidencias/`. A execução do Node e do navegador é contabilizada separadamente.
-
-| Módulo     |     Linhas |    Funções | Ramificações |
+| Parte      |     Linhas |    Funções | Ramificações |
 | ---------- | ---------: | ---------: | -----------: |
-| Auditoria  |       100% |       100% |       81,48% |
-| Documentos |     95,73% |       100% |       76,47% |
-| Estoque    |     83,81% |     84,74% |       81,25% |
-| Identidade |     96,27% |     93,33% |       89,74% |
-| Importação |     98,05% |       100% |       84,41% |
-| Produção   |     81,25% |     79,31% |       85,88% |
-| Rebanho    |     93,42% |     97,10% |       72,24% |
-| Relatórios |     78,39% |     60,65% |       88,57% |
-| Reprodução |     91,58% |     86,36% |       76,78% |
-| Sanidade   |       100% |       100% |       87,50% |
-| **Total**  | **89,39%** | **86,17%** |   **80,57%** |
+| Auditoria  |       100% |       100% |         100% |
+| Documentos |     98,45% |       100% |       95,40% |
+| Estoque    |       100% |       100% |       95,17% |
+| Identidade |       100% |       100% |       90,48% |
+| Importação |       100% |       100% |       96,74% |
+| Produção   |       100% |     98,33% |       95,68% |
+| Rebanho    |     99,88% |       100% |       93,68% |
+| Relatórios |       100% |       100% |       94,83% |
+| Reprodução |       100% |       100% |       95,89% |
+| Sanidade   |       100% |       100% |       96,55% |
+| Plataforma |     97,72% |     94,87% |       86,70% |
+| Comandos   |     33,33% |     50,00% |       71,05% |
+| Partida    |     64,21% |     80,00% |       77,78% |
+| **Total**  | **96,09%** | **98,17%** |   **93,17%** |
+
+Comandos e Partida ficam baixos porque `main.ts` e `publicacao.ts` só rodam no teste de publicação, fora desta conta, e `admin.ts` pede respostas no terminal.
 
 ## Resultado por cenário
 
-A coluna Plano conserva a prioridade e o tipo sugeridos no caderno. U indica regra isolada, I integração, A API, T tela e M verificação operacional ou manual. Os testes ficam em [Jest e Supertest](../../apps/api/test/caderno), [navegador](../../apps/api/test/navegador.test.ts), [publicação](../../apps/api/test/publicacao.test.ts), [recuperação](../../apps/api/test/operacao.test.ts) e [retorno](../../apps/api/test/retorno.test.ts).
+A coluna Plano conserva a prioridade e o tipo sugeridos no caderno. U indica regra isolada, I integração, A API, T tela e M verificação operacional ou manual. Os testes ficam em [regras](../../apps/api/test/unit), [integração](../../apps/api/test/integration), [API](../../apps/api/test/e2e), [navegador e publicação](../../apps/api/test/browser) e [retorno](../../apps/api/test/retorno).
 
 ### Sprint 1 · Sessões e permissões
 

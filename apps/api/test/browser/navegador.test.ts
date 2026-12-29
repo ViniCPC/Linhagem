@@ -7,8 +7,8 @@ import { resolve } from 'node:path';
 import { createServer, type AddressInfo } from 'node:net';
 import { desc, eq } from 'drizzle-orm';
 import { chromium, type Browser } from 'playwright';
-import type { criarApp } from '../src/app';
-import type { prepararBase } from './base';
+import type { criarApp } from '../../src/app';
+import type { prepararBase } from '../helpers/base';
 
 let app: Awaited<ReturnType<typeof criarApp>>,
   base: Awaited<ReturnType<typeof prepararBase>>,
@@ -24,9 +24,9 @@ before(async () => {
   await new Promise<void>((r, j) => portaLivre.close((e) => (e ? j(e) : r())));
   endereco = 'http://127.0.0.1:' + porta;
   process.env.APP_ORIGIN = endereco;
-  const { prepararBase } = await import('./base.js');
-  const { criarApp } = await import('../src/app.js');
-  const { UsuariosService } = await import('../src/modulos/identidade/usuarios.service.js');
+  const { prepararBase } = await import('../helpers/base.js');
+  const { criarApp } = await import('../../src/app.js');
+  const { UsuariosService } = await import('../../src/modulos/identidade/usuarios.service.js');
   base = await prepararBase();
   await new UsuariosService(base.banco).criar({
     nome: 'Administração de teste',
@@ -34,8 +34,8 @@ before(async () => {
     senha,
     perfil: 'ADMIN',
   });
-  const { usuarios } = await import('../src/plataforma/schema.js');
-  const { senhaHash } = await import('../src/modulos/identidade/tokens.js');
+  const { usuarios } = await import('../../src/plataforma/schema.js');
+  const { senhaHash } = await import('../../src/modulos/identidade/tokens.js');
   await base.banco.db.insert(usuarios).values({
     nome: 'Operador móvel',
     email: 'campo@example.test',
@@ -43,7 +43,7 @@ before(async () => {
     senhaHash: await senhaHash(senha),
   });
   app = await criarApp();
-  const { publicarInterface } = await import('../src/plataforma/interface.js');
+  const { publicarInterface } = await import('../../src/plataforma/interface.js');
   publicarInterface(app);
   await app.listen(porta, '127.0.0.1');
   browser = await chromium.launch(
@@ -322,7 +322,7 @@ test('produção e saúde | lacuna, correção, tanque separado e pendência', a
     await page.getByRole('button', { name: 'Salvar período' }).click();
     await page.getByText('A confirmar.', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Fechar ficha' }).click();
-    await page.getByText('Em lactação hoje: 1 com período documentado · 1 a confirmar').waitFor();
+    await page.getByText('Em lactação hoje: 1 fêmea com período documentado · 1 a confirmar').waitFor();
     await page.getByLabel('Lactação dos animais').selectOption('PENDENTE');
     await page.getByText('1 animal', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Abrir ficha 0102' }).waitFor();
@@ -659,9 +659,9 @@ test('reprodução | dose única enviada duas vezes, histórico, parto e cancela
   }
 });
 test('relatórios | painel até a lista e o CSV, anexo com nova tentativa e perfil CONSULTA', async () => {
-  const { usuarios, animais, producoes, auditoria } = await import('../src/plataforma/schema.js');
-  const { senhaHash } = await import('../src/modulos/identidade/tokens.js');
-  const { dataNaFazenda, somarDias } = await import('../src/plataforma/tempo.js');
+  const { usuarios, animais, producoes, auditoria } = await import('../../src/plataforma/schema.js');
+  const { senhaHash } = await import('../../src/modulos/identidade/tokens.js');
+  const { dataNaFazenda, somarDias } = await import('../../src/plataforma/tempo.js');
   const { db, pool } = base.banco;
   const [{ id: autorId }] = await db
     .insert(usuarios)
@@ -842,7 +842,7 @@ test('relatórios | painel até a lista e o CSV, anexo com nova tentativa e perf
   assert.deepEqual(erros, []);
 });
 test('piloto | operador registra e vê como pedir correção; administrador confere a auditoria', async () => {
-  const { animais } = await import('../src/plataforma/schema.js');
+  const { animais } = await import('../../src/plataforma/schema.js');
   const [{ id: animalId }] = await base.banco.db
     .insert(animais)
     .values({ brinco: '0808', nome: 'Piloto', sexo: 'F' })

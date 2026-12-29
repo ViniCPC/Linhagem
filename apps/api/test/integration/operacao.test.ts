@@ -10,10 +10,10 @@ import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { Client } from 'pg';
-import { criarApp } from '../src/app';
-import { migrar } from '../src/cli/migrar';
-import { Banco } from '../src/plataforma/banco';
-import { origem, versao } from '../src/plataforma/config';
+import { criarApp } from '../../src/app';
+import { migrar } from '../../src/cli/migrar';
+import { Banco } from '../../src/plataforma/banco';
+import { origem, versao } from '../../src/plataforma/config';
 import {
   Aviso,
   conferir,
@@ -23,11 +23,11 @@ import {
   pastaPg,
   restaurar,
   verificarUltima,
-} from '../src/plataforma/copias';
-import { concederAcesso, pastaMigracoes, situacaoDoEsquema } from '../src/plataforma/esquema';
-import { prepararApi, type Api } from './api';
-import { criarCliente, type Credencial } from './cliente';
-import { amostras, digest } from './amostras';
+} from '../../src/plataforma/copias';
+import { concederAcesso, pastaMigracoes, situacaoDoEsquema } from '../../src/plataforma/esquema';
+import { prepararApi, type Api } from '../helpers/api';
+import { criarCliente, type Credencial } from '../helpers/cliente';
+import { amostras, digest } from '../fixtures/amostras';
 
 const temFerramentas = !spawnSync(join(pastaPg(), 'pg_dump'), ['--version']).error;
 // Na integração contínua a ausência é uma falha. No computador, o teste avisa e segue.

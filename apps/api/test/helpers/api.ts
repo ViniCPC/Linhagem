@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import { criarApp } from '../src/app';
-import { UsuariosService } from '../src/modulos/identidade/usuarios.service';
+import { criarApp } from '../../src/app';
+import { UsuariosService } from '../../src/modulos/identidade/usuarios.service';
 import { prepararBase } from './base';
 import { criarCliente, type Credencial } from './cliente';
 

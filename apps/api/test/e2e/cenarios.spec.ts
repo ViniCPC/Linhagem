@@ -24,7 +24,7 @@ import {
   administrador,
   operador,
   consulta,
-} from './suporte';
+} from '../helpers/suporte';
 test('S1-01 P0 | migrar a base vazia e repetir preserva tabelas, versões e registros', async () => {
   const estado = async () => {
     const tabelas = await base.banco.pool.query(

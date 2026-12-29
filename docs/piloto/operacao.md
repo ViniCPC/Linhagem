@@ -2,7 +2,7 @@
 
 Para a pessoa responsável pelo servidor, pelas contas e pelas cópias. Os comandos supõem um servidor Linux com Docker Compose 2.24 ou mais novo, dentro da pasta do projeto.
 
-As imagens deste roteiro ainda não foram construídas nem executadas. A sintaxe do Compose foi validada, e os programas que elas levam passaram no [ensaio local](../decisoes/piloto-e-recuperacao.md#ensaio-local). Faça a primeira instalação com dados fictícios.
+O workflow constrói as imagens deste roteiro a cada envio ao GitHub, migra, inicia com HTTPS, copia e confere. A primeira execução passou em 29/12/2026. Nenhum servidor da fazenda foi instalado ainda. Faça a primeira instalação com dados fictícios.
 
 O manual pede que a recuperação siga a página 29, que não chegou a este projeto. Compare este roteiro com ela antes do piloto.
 
@@ -64,6 +64,7 @@ A versão fica em `package.json`, na etiqueta da imagem, no rodapé das telas e 
 3. Pare a aplicação, para que nenhum lançamento fique fora da cópia, e copie.
 4. Migre. Sem uma cópia íntegra de até uma hora, feita com a estrutura atual, o comando recusa.
 5. Inicie e confira a publicação.
+6. Marque o commit publicado com a etiqueta da versão, como abaixo.
 
 ```sh
 docker compose stop app
@@ -72,17 +73,23 @@ docker compose run --rm operacao dist/api/src/cli/migrar.js
 docker compose up -d --wait
 ```
 
+Execute a etiqueta no computador de desenvolvimento, com o número que foi publicado. É a partir dela que o ensaio de retorno encontra a versão anterior.
+
+```sh
+git tag -a v0.9.0 -m "Versão 0.9.0" && git push origin v0.9.0
+```
+
 A API não inicia se faltar uma migração. Duas migrações simultâneas esperam uma pela outra, e repetir o comando não altera nada.
 
 ## Voltar à versão anterior
 
 Volte apenas o aplicativo quando a versão anterior aceitar a estrutura atual. Troque `VERSAO` pelo número anterior e execute `docker compose up -d --wait app`. Não execute a migração da versão anterior.
 
-| Aplicativo                               | Última migração própria   | Aceita também                                               |
-| ---------------------------------------- | ------------------------- | ----------------------------------------------------------- |
-| Candidata com os testes das oito sprints | `0008_lote_retificacao`   | Retorno da API a `8623da6` ensaiado com as condições abaixo |
-| 0.8.0, `8623da6`                         | `0007_auditoria_por_data` | `0008` apenas sem lotes inativos nem retificações           |
-| Sprint 7, `68d54fd`                      | `0006_documentos`         | `0007`, com leitura e gravação ensaiadas                    |
+| Aplicativo          | Última migração própria   | Aceita também                                     |
+| ------------------- | ------------------------- | ------------------------------------------------- |
+| 0.9.0               | `0008_lote_retificacao`   | Nenhuma outra até agora                           |
+| 0.8.0, `8623da6`    | `0007_auditoria_por_data` | `0008` apenas sem lotes inativos nem retificações |
+| Sprint 7, `68d54fd` | `0006_documentos`         | `0007`, com leitura e gravação ensaiadas          |
 
 Antes de retornar de `0008` para `8623da6`, pause as escritas e confira o resultado da consulta na cópia de ensaio. Se qualquer contagem for positiva, interrompa a troca. A versão anterior permitiria consumir lotes inativos e exibiria as retificações sem indicar qual resultado corrigem.
 
@@ -91,7 +98,9 @@ select (select count(*) from lotes where not ativo) as inativos,
        (select count(*) from resultados_inseminacao where retifica_id is not null) as retificacoes;
 ```
 
-Mesmo com ambas as contagens em zero, confira o esquema, a saúde, o login, o histórico e o extrato antes de retomar as escritas. A [medição da candidata](../testes/caderno.md) cobre o serviço da API em ambiente de teste. Acrescente uma linha a cada versão, depois de ensaiar o retorno em ambiente isolado.
+Mesmo com ambas as contagens em zero, confira o esquema, a saúde, o login, o histórico e o extrato antes de retomar as escritas. A [medição da candidata](../testes/caderno.md) cobre o serviço da API em ambiente de teste. Acrescente uma linha a cada versão, depois de ensaiar o retorno.
+
+O ensaio é o comando `npm run test:retorno`. Ele prepara em `.local/versao-anterior` a última etiqueta `v*` antes do commit atual, inicia essa API sobre o banco já migrado e confere saúde, login, histórico e extrato. Para ensaiar outra versão, defina `VERSAO_ANTERIOR`. O workflow repete o ensaio a cada envio, e o trabalho `piloto` só começa se ele passar. Sem etiqueta no GitHub, o workflow avisa e pula o ensaio.
 
 Se a versão anterior não aceitar a estrutura, será preciso restaurar o banco. Tudo o que entrou depois da cópia fica fora dela. Preserve assim:
 

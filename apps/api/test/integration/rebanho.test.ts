@@ -2,11 +2,11 @@ import 'reflect-metadata';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { carregarFichas, gerarFichas } from '../src/cli/carga';
-import { animais } from '../src/plataforma/schema';
-import { dataNaFazenda } from '../src/plataforma/tempo';
-import { prepararApi, type Api } from './api';
-import type { Credencial } from './cliente';
+import { carregarFichas, gerarFichas } from '../../src/cli/carga';
+import { animais } from '../../src/plataforma/schema';
+import { dataNaFazenda } from '../../src/plataforma/tempo';
+import { prepararApi, type Api } from '../helpers/api';
+import type { Credencial } from '../helpers/cliente';
 
 let base: Api['base'], requisitar: Api['requisitar'], enviar: Api['enviar'], criar: Api['criar'];
 let admin: Credencial, operador: Credencial, consulta: Credencial, fechar: Api['fechar'] | undefined;

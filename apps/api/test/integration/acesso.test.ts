@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { eq, sql } from 'drizzle-orm';
-import { criarApp } from '../src/app';
-import { Banco } from '../src/plataforma/banco';
-import { auditoria, sessoes, usuarios } from '../src/plataforma/schema';
-import { UsuariosService } from '../src/modulos/identidade/usuarios.service';
-import { resumo } from '../src/modulos/identidade/tokens';
-import { migrar } from '../src/cli/migrar';
-import { prepararBase } from './base';
-import { criarCliente, type Cliente, type Credencial } from './cliente';
+import { criarApp } from '../../src/app';
+import { Banco } from '../../src/plataforma/banco';
+import { auditoria, sessoes, usuarios } from '../../src/plataforma/schema';
+import { UsuariosService } from '../../src/modulos/identidade/usuarios.service';
+import { resumo } from '../../src/modulos/identidade/tokens';
+import { migrar } from '../../src/cli/migrar';
+import { prepararBase } from '../helpers/base';
+import { criarCliente, type Cliente, type Credencial } from '../helpers/cliente';
 
 let app: Awaited<ReturnType<typeof criarApp>>,
   base: Awaited<ReturnType<typeof prepararBase>>,
